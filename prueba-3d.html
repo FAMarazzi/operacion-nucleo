@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operación Núcleo</title>
+<meta name="claude:search" content="Examen gamificado de Python en formato escape room individual. Cada sala es un ejercicio de programación cuyo programa imprime un código que desbloquea la sala siguiente, hasta un jefe final. Lleva XP, pistas, comodines, cronómetro y sonidos, y al final muestra una licencia de programador con el rango obtenido.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f2629;--deep:#0a1b1d;--panel:#163538;--line:#2a5256;--ink:#e8f2ef;--soft:#a9c4c0;--acc:#ff6b4a;--ok:#7fe0b0;--boss:#c93a2b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Chakra Petch",sans-serif;line-height:1.05;margin:0}
+code,pre,.mono,textarea{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+pre{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.5;margin:12px 0}
+code{overflow-wrap:anywhere}
+p code,li code{background:var(--deep);padding:1px 6px;border-radius:4px;font-size:14px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--soft)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.main{background:var(--acc);border-color:var(--acc);color:#1a0d08}
+button:disabled{opacity:.45;cursor:not-allowed}
+input{font:600 18px "JetBrains Mono",monospace;min-height:48px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--deep);color:var(--ink);width:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--deep);border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between;padding-block:16px}
+.top h1{font-size:clamp(28px,5vw,44px)}
+.top h1 span{color:var(--acc)}
+.stats{display:flex;flex-wrap:wrap;gap:10px 24px}
+.stat{display:flex;flex-direction:column}
+.stat small{color:var(--soft);font-size:13px}
+.stat b{font:700 24px "Chakra Petch",sans-serif}
+#timer.low{color:var(--acc)}
+.map{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding-block:18px}
+.node{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:4px;min-height:auto;font-weight:400}
+.node i{display:grid;place-items:center;width:100%;aspect-ratio:1;max-width:76px;border-radius:12px;border:2px solid var(--line);background:var(--panel);font:700 22px "Chakra Petch",sans-serif;font-style:normal;color:var(--soft)}
+.node span{font-size:13px;color:var(--soft);text-align:center;line-height:1.2}
+.node.done i{background:var(--ok);border-color:var(--ok);color:#0a1b1d}
+.node.skip i{border-style:dashed;color:var(--soft)}
+.skipbox{margin-top:14px;padding:12px 14px;border:1px dashed var(--line);border-radius:8px;color:var(--soft)}
+.skipbox button{margin-right:10px}
+.node.now i{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 4px rgba(255,107,74,.18)}
+.node.boss i{border-radius:50%}
+.node.boss.now i{background:var(--boss);color:#fff;border-color:var(--boss)}
+.node:disabled{opacity:1;cursor:default}
+.node.locked i::after{content:"";}
+main{padding-block:26px 40px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.map span{display:none}}
+.room{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
+.room.isboss{border-color:var(--boss);background:linear-gradient(180deg,#3a1d1a 0,var(--panel) 220px)}
+.tag{display:inline-block;font-size:13px;color:var(--soft);margin-bottom:8px}
+.room h2{font-size:clamp(28px,4vw,40px);margin-bottom:12px}
+.story{color:var(--soft);font-style:italic;border-left:3px solid var(--acc);padding-left:12px}
+.mission h3{font-size:20px;margin:18px 0 6px}
+.mission ol,.mission ul{padding-left:22px;margin:6px 0}
+.mission li{margin:4px 0}
+.mission .key{margin-top:16px;padding:10px 14px;border-left:3px solid var(--acc);background:var(--deep);border-radius:0 8px 8px 0}
+.ide{margin-top:20px}
+.ide .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+#pyst{font-size:13px;color:var(--soft)}#pyst.ok{color:var(--ok)}
+#ed{display:block;width:100%;min-height:280px;font:16px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px 14px;tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+#ed:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#con{background:#06110f;color:#d8efe7;min-height:120px;max-height:340px;overflow:auto;white-space:pre-wrap;font-size:14px;margin:10px 0 0}
+#con .e{color:#ff8a70}#con .s{color:var(--soft)}#con .h{color:#ffd28a}
+.unlock{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.unlock label{display:block;font-weight:600;margin-bottom:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row input{flex:1 1 200px}
+#msg{min-height:26px;margin-top:10px;font-weight:600}
+#msg.bad{color:var(--acc)}#msg.good{color:var(--ok)}
+.shake{animation:sh .35s}
+@keyframes sh{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+aside{display:grid;gap:18px}
+.card{background:var(--deep);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{font-size:20px;margin-bottom:10px}
+.hint{margin-top:10px}
+.hint p{margin:8px 0 0;padding:10px 12px;background:var(--panel);border-radius:8px}
+.tokens{display:grid;gap:10px}
+.tok{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left}
+.tok small{display:block;color:var(--soft);font-weight:400;font-size:13px}
+.tok.used{text-decoration:line-through;opacity:.5}
+.rules{font-size:15px;color:var(--soft);margin:0;padding-left:20px}
+.rules li{margin:4px 0}
+.overlay{position:fixed;inset:0;background:rgba(5,14,15,.86);display:grid;place-items:center;padding:20px;z-index:10}
+.overlay[hidden]{display:none}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px;max-width:520px;width:100%}
+.dlg h2{font-size:32px;margin-bottom:10px}
+.overlay .dlg{max-height:92vh;overflow:auto}
+.topics{border:0;padding:0;margin:14px 0 0}
+.topics legend{padding:0;margin-bottom:8px}.topics small{color:var(--soft)}
+#topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}
+#topics label{display:flex;gap:10px;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--deep);cursor:pointer}
+#topics input{width:20px;height:20px;min-height:0;accent-color:var(--acc);flex:none}
+.dlg .row{margin-top:16px}
+.license{max-width:620px;width:100%;border-radius:18px;padding:28px;background:linear-gradient(135deg,#1f4a4e,#10282c 60%);border:2px solid var(--ok);position:relative;overflow:hidden}
+.license::before{content:"PY";position:absolute;right:-10px;top:-30px;font:700 180px "Chakra Petch";color:rgba(127,224,176,.08)}
+.license small{color:var(--soft)}
+.license h2{font-size:clamp(26px,5vw,38px);margin:6px 0 18px}
+.lrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.lrow b{display:block;font:700 22px "Chakra Petch"}
+.rank{font:700 clamp(34px,7vw,56px) "Chakra Petch";color:var(--ok);line-height:1}
+a.send{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--acc);color:#1a0d08;font-weight:600;text-decoration:none}
+a.send{border:0;cursor:pointer;font:inherit;font-weight:600}.send:disabled{opacity:.75;cursor:default}
+.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.credits{border-top:1px solid var(--line);background:var(--deep);color:var(--soft);font-size:14px;padding-block:18px}
+.credits a{color:var(--ink)}
+.toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--ok);color:#0a1b1d;font:700 20px "Chakra Petch";padding:12px 22px;border-radius:10px;z-index:20;pointer-events:none}
+.toast[hidden]{display:none}
+#ed,code,pre,.mono{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---- Modo 3D ---- */
+#world,#hud,#cross,#prompt,#termbar{display:none}
+body.w3{overflow:hidden}
+body.w3 #world{display:block;position:fixed;inset:0;width:100vw;height:100vh;z-index:0;cursor:crosshair}
+body.w3 #term{position:fixed;inset:0;overflow:auto;z-index:6;background:var(--bg)}
+body.w3:not(.termopen) #term{display:none}
+body.w3 #termbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;position:sticky;top:0;z-index:3;background:var(--acc);color:#1a0d08;padding:8px 20px;font-weight:600}
+#termbar button{background:#1a0d08;color:var(--ink);border-color:#1a0d08}
+body.w3:not(.termopen) #hud{display:flex;position:fixed;top:12px;left:12px;right:12px;z-index:2;gap:10px;flex-wrap:wrap;align-items:flex-start;pointer-events:none}
+.hbox{background:rgba(6,17,16,.78);border:1px solid var(--line);border-radius:10px;padding:6px 14px;display:flex;flex-direction:column}
+.hbox small{color:var(--soft);font-size:13px}.hbox b{font:700 22px "Chakra Petch",sans-serif}
+#hTime.low{color:var(--acc)}
+.hmid{margin-left:auto;align-items:flex-end;gap:4px}
+#hMap{display:flex;gap:4px}
+#hMap i{display:grid;place-items:center;width:28px;height:28px;border-radius:6px;border:2px solid var(--line);background:var(--panel);font:700 14px "Chakra Petch";font-style:normal;color:var(--soft)}
+#hMap i.done{background:var(--ok);border-color:var(--ok);color:#0a1b1d}
+#hMap i.skip{border-style:dashed;border-color:#ffc861;color:#ffc861}
+#hMap i.boss{border-radius:50%}
+#hMap i.here{box-shadow:0 0 0 3px var(--acc)}
+#hGoal{color:var(--ink)!important;font-weight:600}
+body.w3:not(.termopen):not(.paused) #cross{display:block;position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(232,242,239,.85);box-shadow:0 0 0 2px rgba(0,0,0,.5);z-index:2;pointer-events:none}
+body.w3:not(.termopen):not(.paused) #prompt:not(:empty){display:block;position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(6,17,16,.85);border:2px solid var(--acc);border-radius:10px;padding:10px 18px;font:700 20px "Chakra Petch",sans-serif;z-index:2;pointer-events:none;text-align:center}
+#prompt kbd{display:inline-block;background:var(--acc);color:#1a0d08;border-radius:6px;padding:0 9px;margin-right:6px}
+#pauseMsg:empty{display:none}
+</style>
+</head>
+<body>
+<canvas id="world" aria-label="Base de Operación Núcleo en 3D"></canvas>
+<div id="hud" aria-hidden="true"><div class="hbox"><small>Alumno</small><b id="hName">—</b></div><div class="hbox"><small>XP</small><b id="hXp">0</b></div><div class="hbox"><small>Tiempo</small><b id="hTime" class="mono">--:--</b></div><div class="hbox hmid"><small id="hWhere"></small><div id="hMap"></div><small id="hGoal"></small></div></div>
+<div id="cross"></div><div id="prompt" role="status"></div>
+<div id="term">
+<div id="termbar"><button id="backWalk" type="button">← Volver a la base <small>(Esc)</small></button><span id="termWhere"></span></div>
+<header>
+  <div class="wrap top">
+    <h1>Operación <span>Núcleo</span></h1>
+    <div class="stats">
+      <div class="stat"><small>Alumno</small><b id="team">—</b></div>
+      <div class="stat"><small>XP</small><b id="xp">0</b></div>
+      <div class="stat"><small>Tiempo</small><b id="timer" class="mono">--:--</b></div>
+      <div class="stat"><small>Sonido</small><button id="mute" style="min-height:36px;padding:0 12px">Activado</button></div>
+    </div>
+  </div>
+  <nav class="wrap map" id="map" aria-label="Mapa de salas"></nav>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <section class="room" id="room"></section>
+    <aside>
+      <div class="card">
+        <h3>Pistas de esta sala</h3>
+        <div id="hints"></div>
+      </div>
+      <div class="card">
+        <h3>Tus comodines</h3>
+        <div class="tokens" id="tokens"></div>
+      </div>
+      <div class="card">
+        <h3>Reglas</h3>
+        <ul class="rules">
+          <li>Cada sala es un programa en Python. Si está bien hecho, imprime el código que abre la siguiente.</li>
+          <li>Sala superada: +100 XP. Jefe final: +200 XP.</li>
+          <li>Si te trabás, podés saltear una sala y volver después. Al vencer al jefe final termina el examen.</li>
+          <li>Pista 1 (te orienta): −20 XP. Pista 2 (casi la solución): −50 XP. Cada código incorrecto: −5 XP.</li>
+          <li>Tu nota del 1 al 10 sale de la XP que tengas al final.</li>
+          <li>El código de cada sala queda guardado en esta compu. Al terminar, tocá "Terminar y entregar" y enviá el resultado: la nota sale de tu código, no solo del número.</li>
+          <li>En el editor: Tab agrega 4 espacios y Ctrl+Enter ejecuta.</li>
+        </ul>
+        <div class="row" style="margin-top:14px"><button class="main" id="finishBtn">Terminar y entregar</button><button id="copyAll">Copiar todo mi código</button><button id="reset">Reiniciar partida</button><button id="modeBtn" hidden></button></div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer class="credits"><div class="wrap">Creado por <a href="https://www.linkedin.com/in/federicoamarazzi/" target="_blank" rel="noopener">Prof. Federico Marazzi</a> · Python en el navegador con <a href="https://pyodide.org" target="_blank" rel="noopener">Pyodide</a> · 3D con <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a></div></footer>
+</div>
+
+<div class="overlay" id="pause" hidden>
+  <div class="dlg">
+    <h2>Operación Núcleo</h2>
+    <p id="pauseMsg" style="color:var(--ok);font-weight:600"></p>
+    <p>Recorré la base. En cada sala hay una <b>terminal</b>: acercate, mirala y tocá <b>E</b> (o hacé clic) para abrirla. Si tu programa está bien, la puerta se abre y pasás a la sala siguiente.</p>
+    <ul class="rules">
+      <li><b>W A S D</b> o flechas: caminar · <b>Shift</b>: correr</li>
+      <li><b>Mouse</b>: mirar. Si no se mueve, mantené apretado el clic y arrastrá.</li>
+      <li><b>E</b> o clic: usar la terminal · <b>Esc</b>: pausa, o volver de la terminal</li>
+      <li>En <b>Panel del examen</b> están las pistas, los comodines, el mapa y el botón para entregar.</li>
+    </ul>
+    <div class="row"><button class="main" id="goWalk">Seguir caminando</button><button id="goPanel">Panel del examen</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="start">
+  <form class="dlg" id="startForm">
+    <h2>Alerta en el servidor</h2>
+    <p>Una IA rebelde llamada <b>VIRUS-13</b> tomó el núcleo de la escuela y bloqueó todas las puertas. Solo alguien que programe en Python puede llegar hasta ella. ¿Te animás?</p>
+    <label for="teamName"><b>Apellido y nombre</b></label>
+    <input id="teamName" maxlength="60" required autocomplete="off" placeholder="Ej: Pérez Ana">
+    <label for="course" style="display:block;margin-top:12px"><b>Curso y división</b></label>
+    <input id="course" maxlength="20" required autocomplete="off" placeholder="Ej: 3° 2°">
+    <label for="mins" style="display:block;margin-top:12px"><b>Duración (minutos)</b></label>
+    <input id="mins" type="number" min="10" max="240" value="80">
+    <fieldset class="topics"><legend><b>Temas que entran</b> <small>(lo elige el profe)</small></legend><div id="topics"></div></fieldset>
+    <div class="row"><button class="main" type="submit">Entrar al núcleo</button></div>
+  </form>
+</div>
+
+<div class="overlay" id="finishDlg" hidden>
+  <div class="dlg">
+    <h2>¿Entregar ahora?</h2>
+    <p>La partida se cierra con las salas que tengas resueltas y ya no se pueden probar más códigos.</p>
+    <div class="row"><button class="main" id="yesFinish">Sí, entregar</button><button id="noFinish">Seguir jugando</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="confirm" hidden>
+  <div class="dlg">
+    <h2>¿Reiniciar?</h2>
+    <p>Solo el profe puede reiniciar una partida. Se borra el progreso, la XP y los comodines de esta compu.</p>
+    <label for="pin"><b>PIN del profe</b></label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <p id="pinMsg" style="color:var(--acc);min-height:24px;margin:6px 0 0"></p>
+    <div class="row"><button class="main" id="yesReset">Reiniciar</button><button id="noReset">Cancelar</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <div class="license" id="lic"></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const SALT='n13|';
+const ROOMS=[
+{n:'1',name:'El portón',topic:'Variables y tipos de datos',h:'85221482c4574f83',
+start:'producto = "CABLE"\nprecio = "120"\ncantidad = "3"\n\n# Escribí tu programa acá\n',
+story:'Para abrir el portón hay que pagar los cables del pedido. El problema: la caja registradora manda todo como texto.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>Tres variables. Las tres guardan <b>texto</b> (están entre comillas), así que todavía no se puede hacer cuentas con <code>precio</code> ni con <code>cantidad</code>.</p>
+<h3>Lo que tenés que hacer</h3>
+<ol><li>Convertí <code>precio</code> y <code>cantidad</code> a números enteros con <code>int()</code>.</li>
+<li>Calculá el total a pagar: precio por cantidad.</li>
+<li>Mostrá el total con <code>print</code>.</li></ol>
+<p class="key"><b>Código:</b> el número que muestra tu programa.</p>`,
+hints:['Por ejemplo: <code>precio_num = int(precio)</code>. Lo mismo con <code>cantidad</code>.','Si te sale un error de tipos, estás multiplicando texto: convertí los dos antes.']},
+{n:'2',name:'Medallas',topic:'Condicionales: if, elif y else',h:'8785daa50540a12b',
+start:'nivel = 6\n\n# Escribí acá el if, el elif y el else\n',
+story:'Cada guardia recibe una medalla según su nivel. Hay que saber cuál le toca a este.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>La variable <code>nivel</code>.</p>
+<h3>Lo que tenés que hacer</h3>
+<p>Escribí un <code>if</code>, un <code>elif</code> y un <code>else</code> que impriman:</p>
+<ul><li><b>ORO</b> si el nivel es 8 o más;</li>
+<li><b>PLATA</b> si el nivel es 4 o más;</li>
+<li><b>BRONCE</b> en cualquier otro caso.</li></ul>
+<p class="key"><b>Código:</b> la palabra que muestra tu programa.</p>`,
+hints:['Empieza así: <code>if nivel &gt;= 8:</code> y abajo, con sangría, <code>print("ORO")</code>.','Después, pegados al margen como el if: <code>elif nivel &gt;= 4:</code> y <code>else:</code>.']},
+{n:'3',name:'Permiso de entrada',topic:'Condicionales: if anidado',h:'f53f5254212b8e02',
+start:'edad = 15\ntiene_permiso = False\n\n# Escribí acá los if\n',
+story:'Para entrar al laboratorio hay que tener la edad y, además, un permiso firmado.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>Las variables <code>edad</code> y <code>tiene_permiso</code> (<code>True</code> o <code>False</code>).</p>
+<h3>Lo que tenés que hacer</h3>
+<ol><li>Con un <code>if</code>, preguntá si la edad es 13 o más. Si no lo es (<code>else</code>), imprimí <b>CHICO</b>.</li>
+<li>Dentro de ese <code>if</code>, escribí <b>otro</b> <code>if</code> con su <code>else</code>: si tiene permiso imprimí <b>ENTRA</b>, y si no, <b>PERMISO</b>.</li></ol>
+<p class="key"><b>Código:</b> la palabra que muestra tu programa.</p>`,
+hints:['El primero: <code>if edad &gt;= 13:</code>. El de adentro lleva 4 espacios más: <code>    if tiene_permiso:</code>','Los <code>print</code> del if de adentro llevan 8 espacios. El <code>else:</code> que imprime CHICO va pegado al margen.']},
+{n:'4',name:'Depósito de chatarra',topic:'Listas, append y for para recorrerlas',h:'36e76488c033226b',
+start:'numeros = [3, 8, 5, 12, 7]\n\n# 1. Agregá el 10 a la lista con append\n\ntotal = 0\nfor n in numeros:\n    # 2. Si n es par, sumalo a total\n\nprint(total)\n',
+story:'Entre la chatarra hay piezas con números. Solo sirven las que tienen número par.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>La lista <code>numeros</code>, un acumulador <code>total</code> en 0 y un <code>for</code> que recorre la lista.</p>
+<h3>Lo que tenés que hacer</h3>
+<ol><li>Agregá el número 10 a la lista con <code>append</code>.</li>
+<li>Dentro del <code>for</code>, si <code>n</code> es <b>par</b>, sumalo a <code>total</code>.</li></ol>
+<p class="key"><b>Código:</b> el total que se imprime.</p>`,
+hints:['Para agregar: <code>numeros.append(10)</code>. Un número es par si <code>n % 2 == 0</code>.','Dentro del for: <code>if n % 2 == 0:</code> y abajo, con 8 espacios, <code>total = total + n</code>.']},
+{n:'5',name:'Generador de clave',topic:'for con cantidad de repeticiones',h:'132e114852cc1573',
+start:'total = 0\n\n# Escribí acá el for con range\n\nprint(total)\n',
+story:'El generador da 5 vueltas. En cada una suma el triple del número de vuelta.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>Un acumulador <code>total</code> en 0 y un <code>print(total)</code> al final.</p>
+<h3>Lo que tenés que hacer</h3>
+<ol><li>Escribí un <code>for</code> con <code>range(1, 6)</code>: da 5 vueltas, con <code>i</code> valiendo 1, 2, 3, 4 y 5.</li>
+<li>En cada vuelta, sumale <code>i * 3</code> a <code>total</code>.</li></ol>
+<p class="key"><b>Código:</b> el total que se imprime.</p>`,
+hints:['La primera línea es <code>for i in range(1, 6):</code>','Adentro, con sangría: <code>total = total + i * 3</code>.']},
+{n:'6',name:'Ficha del guardia',topic:'Diccionarios',h:'9aec994b312a4a20',
+start:'guardia = {"nombre": "Ana", "nota": 6, "faltas": 2}\n\n# Escribí acá los cambios\n\nprint(guardia)\nprint(guardia["nota"] + guardia["faltas"])\n',
+story:'La ficha del guardia está desactualizada. Hay que corregirla.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>El diccionario <code>guardia</code>, con nombre, nota y faltas, y dos <code>print</code> al final.</p>
+<h3>Lo que tenés que hacer</h3>
+<ol><li>Sumale 2 a la nota.</li>
+<li>Restale 1 a las faltas (le justificaron una).</li>
+<li>Agregá la clave <code>"curso"</code> con el valor <code>"3A"</code>.</li></ol>
+<p class="key"><b>Código:</b> el último número que se imprime (nota más faltas).</p>`,
+hints:['Para cambiar un valor: <code>guardia["nota"] = guardia["nota"] + 2</code>. Las faltas se cambian igual.','Para agregar una clave nueva: <code>guardia["curso"] = "3A"</code>.']},
+{n:'7',name:'Escudo de energía',topic:'Funciones',h:'27d666c458865233',
+start:'def area(base, altura):\n    # devolvé base por altura con return\n\nprint(area(4, 5) + area(2, 3))\n',
+story:'El escudo de VIRUS-13 está hecho de placas rectangulares. Hay que calcular cuánto cubren.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>El comienzo de la función <code>area(base, altura)</code> y una línea que la usa dos veces y suma los resultados. Esa última línea no la cambies.</p>
+<h3>Lo que tenés que hacer</h3>
+<p>Completá la función para que <b>devuelva</b> con <code>return</code> el área del rectángulo: <code>base</code> por <code>altura</code>.</p>
+<p class="key"><b>Código:</b> el número que se imprime.</p>`,
+hints:['Una sola línea, con sangría: <code>return base * altura</code>.','Si aparece un error con <code>None</code>, te falta el <code>return</code>.']},
+{n:'☠',name:'VIRUS-13',topic:'Jefe final: while con condición de corte',h:'aab0f1fbdd50889c',boss:1,
+start:'vida = 50\nturno = 0\n\nwhile vida > 0:\n    # completá acá\n\nprint(turno)\n',
+story:'VIRUS-13 tiene 50 de vida. Cada turno le pegás más fuerte. ¿Cuántos turnos aguanta?',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>Las variables <code>vida</code> (50) y <code>turno</code> (0), el <code>while vida &gt; 0:</code>, que se repite mientras VIRUS-13 siga vivo, y un <code>print(turno)</code> al final.</p>
+<h3>Lo que tenés que hacer</h3>
+<p>Dentro del <code>while</code>:</p>
+<ol><li>sumale 1 a <code>turno</code>;</li>
+<li>restale a <code>vida</code> el ataque, que vale <code>turno * 3</code> (en el turno 1 pega 3, en el 2 pega 6, y así);</li>
+<li>mostrá <code>print(turno, vida)</code> para ver la pelea.</li></ol>
+<p>Cuando la vida llega a 0 o menos, el <code>while</code> termina solo.</p>
+<p class="key"><b>Código:</b> la cantidad de turnos (el último número que se imprime).</p>`,
+hints:['Primero <code>turno = turno + 1</code> y después <code>vida = vida - turno * 3</code>, los dos con sangría.','Si el programa no termina nunca, es porque <code>vida</code> no cambia adentro del while.']}
+];
+const TOKENS=[
+{k:'pista',t:'Pista gratis',d:'Abre una pista sin perder XP'},
+{k:'tiempo',t:'+5 minutos',d:'Suma tiempo al reloj'},
+{k:'consulta',t:'Consulta al profe',d:'Una pregunta, levantá la mano'}];
+const KEY='nucleo13-v5';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=null;
+const ALL=ROOMS.map((_,i)=>i);
+const SHORT=['Variables y tipos','if, elif y else','if anidado','Listas, append y for','for con range','Diccionarios','Funciones','while'];
+function fresh(){return{team:'',members:'',course:'',over:false,gid:'',start:0,dur:0,tampered:false,xp:0,cur:0,on:ALL.slice(),sol:{},skip:{},end:0,hints:{},tok:{},free:false,mute:false,fin:false,finTime:0,code:{}}}
+const SALT_S='n13s|';
+function load(){S=null;try{const raw=localStorage.getItem(KEY);if(raw){const k=raw.lastIndexOf('.'),j=decodeURIComponent(escape(atob(raw.slice(0,k))));S=JSON.parse(j);if(sha256(SALT_S+j).slice(0,16)!==raw.slice(k+1))S.tampered=true}}catch(e){S=null;try{if(localStorage.getItem(KEY))S=Object.assign(fresh(),{tampered:true})}catch(_){}}if(!S)S=fresh();if(!S.code)S.code={};if(!S.skip)S.skip={};
+if(!S.sol){S.sol={};for(let i=0;i<(S.done||0);i++)S.sol[i]=1}if(!S.on)S.on=ALL.slice()}
+function save(){try{const j=JSON.stringify(S);localStorage.setItem(KEY,btoa(unescape(encodeURIComponent(j)))+'.'+sha256(SALT_S+j).slice(0,16))}catch(e){}}
+
+let ac=null;
+function ctx(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac}
+function tone(f,t,d,type='square',v=.08){const a=ctx();if(!a||S.mute)return;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t+d);o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+d+.02)}
+const sfx={
+ok(){[523,659,784,1047].forEach((f,i)=>tone(f,i*.09,.22))},
+bad(){tone(140,0,.25,'sawtooth',.1);tone(110,.12,.3,'sawtooth',.1)},
+hint(){tone(880,0,.1,'triangle');tone(1320,.08,.15,'triangle')},
+boss(){[110,104,98,92].forEach((f,i)=>tone(f,i*.35,.4,'sawtooth',.09))},
+win(){[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i*.12,.3,'square',.07))}};
+
+function sha256(str){const K=[],H=[];let p=2,n=0;const fr=x=>(x-Math.floor(x))*4294967296|0;
+while(n<64){let q=1;for(let d=2;d*d<=p;d++)if(p%d===0){q=0;break}if(q){if(n<8)H[n]=fr(p**(1/2));K[n++]=fr(p**(1/3))}p++}
+const b=[...new TextEncoder().encode(str)],l=b.length*8;b.push(128);while(b.length%64!==56)b.push(0);
+for(let i=7;i>=0;i--)b.push(i>3?0:(l>>>(i*8))&255);
+const r=(x,k)=>(x>>>k)|(x<<(32-k)),w=new Array(64);
+for(let o=0;o<b.length;o+=64){for(let i=0;i<16;i++)w[i]=(b[o+i*4]<<24)|(b[o+i*4+1]<<16)|(b[o+i*4+2]<<8)|b[o+i*4+3];
+for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];w[i]=(w[i-16]+(r(a,7)^r(a,18)^(a>>>3))+w[i-7]+(r(c,17)^r(c,19)^(c>>>10)))|0}
+let[A,B,C,D,E,F,G,I]=H;
+for(let i=0;i<64;i++){const t1=(I+(r(E,6)^r(E,11)^r(E,25))+((E&F)^(~E&G))+K[i]+w[i])|0,t2=((r(A,2)^r(A,13)^r(A,22))+((A&B)^(A&C)^(B&C)))|0;I=G;G=F;F=E;E=(D+t1)|0;D=C;C=B;B=A;A=(t1+t2)|0}
+H[0]=(H[0]+A)|0;H[1]=(H[1]+B)|0;H[2]=(H[2]+C)|0;H[3]=(H[3]+D)|0;H[4]=(H[4]+E)|0;H[5]=(H[5]+F)|0;H[6]=(H[6]+G)|0;H[7]=(H[7]+I)|0}
+return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
+async function hash(s){return sha256(SALT+s).slice(0,16)}
+function norm(s){return s.toUpperCase().replace(/\s+/g,'')}
+
+const skipped=()=>S.on.filter(i=>S.skip&&S.skip[i]&&!S.sol[i]);
+const nextOpen=()=>{const a=S.on.find(i=>!S.sol[i]&&!(S.skip&&S.skip[i]));return a===undefined?S.on[S.on.length-1]:a};
+function renderMap(){
+const openK=S.on.indexOf(nextOpen());
+$('map').style.gridTemplateColumns=`repeat(${S.on.length},minmax(0,1fr))`;
+$('map').innerHTML=S.on.map((i,k)=>{const r=ROOMS[i],ok=S.sol[i],c=(ok?'done':S.skip&&S.skip[i]?'skip':'')+(i===S.cur&&!S.fin?' now':'');
+return `<button class="node ${c} ${r.boss?'boss':''}" data-i="${i}" ${k>openK&&!ok?'disabled':''} aria-label="${r.boss?'Jefe final':'Sala '+(k+1)}: ${r.name}"><i>${ok?'✓':r.boss?'☠':S.skip&&S.skip[i]?'»':k+1}</i><span>${r.name}</span></button>`}).join('')}
+function renderRoom(){
+const r=ROOMS[S.cur],passed=!!S.sol[S.cur];
+$('room').className='room'+(r.boss?' isboss':'');
+$('room').innerHTML=`<span class="tag">${r.boss?'Jefe final':'Sala '+(S.on.indexOf(S.cur)+1)+' de '+(S.on.length-1)} · ${r.topic}</span><h2>${r.name}</h2>
+<p class="story">${r.story}</p><div class="mission">${r.body}</div>
+<div class="ide"><div class="bar"><b>Tu código</b><span id="pyst" class="mono"></span></div>
+<textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor de Python"></textarea>
+<div class="row" style="margin-top:10px"><button class="main" id="run" type="button">▶ Ejecutar <small>(Ctrl+Enter)</small></button><button id="stop" type="button" disabled>Detener</button><button id="clr" type="button">Limpiar consola</button></div>
+<pre id="con" aria-live="polite" aria-label="Consola"></pre></div>
+<form class="unlock" id="uf"><label for="code">${passed?'Sala superada':'Código de desbloqueo'}</label>
+<div class="row"><input id="code" autocomplete="off" ${passed?'disabled placeholder="Ya resuelta"':'placeholder="Lo que imprimió tu programa"'}><button class="main" ${passed?'disabled':''}>Probar código</button></div>
+<div id="msg" role="status"></div></form>${skipBox(r,passed)}`;
+$('uf').addEventListener('submit',tryCode);if($('skipBtn'))$('skipBtn').onclick=skipRoom;
+const ed=$('ed');ed.value=S.code[S.cur]!=null?S.code[S.cur]:(r.start||'# Escribí tu programa acá y tocá Ejecutar\n\n');
+ed.addEventListener('input',()=>{S.code[S.cur]=ed.value;save()});
+ed.addEventListener('keydown',edKey);
+$('run').onclick=runCode;$('stop').onclick=()=>stopRun('Ejecución detenida.');$('clr').onclick=()=>{$('con').textContent=''};
+pyStatus();renderHints()}
+function renderHints(){
+const r=ROOMS[S.cur],got=S.hints[S.cur]||0;
+$('hints').innerHTML=r.hints.map((h,i)=>i<got?`<div class="hint"><b>Pista ${i+1}</b><p>${h}</p></div>`:'').join('')+
+(got<r.hints.length&&!S.sol[S.cur]?`<div class="row hint"><button id="hb">Ver pista ${got+1} (${S.free?'gratis':'−'+HINT_COST[got]+' XP'})</button></div>`:got?'':'<p style="color:var(--soft);margin:0">No hay pistas abiertas.</p>');
+if($('hb'))$('hb').onclick=()=>{if(S.free)S.free=false;else S.xp=S.xp-HINT_COST[got];S.hints[S.cur]=got+1;sfx.hint();save();renderAll()}}
+/* ---- Python en el navegador: Pyodide en un worker; si el worker no arranca, en la página ---- */
+const PYV='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+const SETUP="import builtins\ndef _i(*a):\n    raise RuntimeError('input() no se usa en este juego: escribí los valores directo en el código')\nbuiltins.input=_i";
+const GUARD="import sys, time\n_dl = time.time() + 8\ndef _tr(f, e, a):\n    if time.time() > _dl:\n        raise TimeoutError('__loop__')\n    return _tr\nsys.settrace(_tr)";
+const WSRC=[
+"importScripts('"+PYV+"pyodide.js');",
+"let py;",
+"const ready=loadPyodide({indexURL:'"+PYV+"'}).then(p=>{py=p;",
+" p.setStdout({batched:s=>postMessage({t:'out',s})});",
+" p.setStderr({batched:s=>postMessage({t:'err',s})});",
+" p.runPython("+JSON.stringify(SETUP)+");",
+" postMessage({t:'ready'})}).catch(e=>postMessage({t:'fail',s:String(e&&e.message||e)}));",
+"onmessage=async e=>{await ready;const ns=py.globals.get('dict')();",
+" try{await py.runPythonAsync(e.data,{globals:ns})}catch(err){postMessage({t:'err',s:String(err.message)})}",
+" finally{ns.destroy();postMessage({t:'done'})}};"].join('\n');
+let W=null,mode='w',wReady=false,busy=false,killT=0,bootT=0,lines=0,pyFail=false,failMsg='',mpy=null;
+const LOOPMSG='Se cortó a los 8 segundos. ¿Tu while termina alguna vez? Revisá que la condición llegue a ser falsa.';
+function boot(){wReady=false;pyFail=false;
+if(mode==='m'){loadMain();return}
+try{W=new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})));W.onmessage=onW;W.onerror=e=>fallback('error en el worker '+(e&&e.message||''))}
+catch(e){fallback(String(e&&e.message||e));return}
+clearTimeout(bootT);bootT=setTimeout(()=>fallback('el worker no respondió en 15 s'),15000);pyStatus()}
+function fallback(why){if(mode==='m')return;console.warn('Pyodide en worker falló, paso a la página:',why);
+clearTimeout(bootT);try{W&&W.terminate()}catch(e){}W=null;mode='m';wReady=false;loadMain()}
+function failed(m){pyFail=true;failMsg=m;console.error('Pyodide:',m);pyStatus()}
+function loadMain(){pyStatus();
+const init=()=>loadPyodide({indexURL:PYV}).then(p=>{mpy=p;
+ p.setStdout({batched:s=>onW({data:{t:'out',s}})});p.setStderr({batched:s=>onW({data:{t:'err',s}})});
+ p.runPython(SETUP);wReady=true;pyStatus()}).catch(e=>failed(String(e&&e.message||e)));
+if(window.loadPyodide){init();return}
+const sc=document.createElement('script');sc.src=PYV+'pyodide.js';sc.onload=init;sc.onerror=()=>failed('no se pudo descargar pyodide.js');document.head.appendChild(sc)}
+function cleanErr(s){const L=String(s).split('\n');const i=L.findIndex(l=>l.includes('File "<exec>"'));
+return (i<0?L:L.slice(i)).filter(l=>!l.includes(', in _i')&&!l.includes(', in _tr')).join('\n').trim()}
+function onW(e){const m=e.data;
+if(m.t==='ready'){clearTimeout(bootT);wReady=true;pyStatus()}
+else if(m.t==='fail'){fallback(m.s)}
+else if(m.t==='out'){out(m.s,'')}
+else if(m.t==='err'){const c=cleanErr(m.s);out(c,'e');hintFor(c)}
+else if(m.t==='done'){clearTimeout(killT);busy=false;out('— fin del programa —','s');pyStatus()}}
+function out(s,c){const con=$('con');if(!con)return;
+if(++lines>2000){if(mode==='w')stopRun('Demasiadas líneas impresas. ¿Hay un bucle que no termina?');
+ else if(lines===2001){const d=document.createElement('div');d.className='e';d.textContent='Demasiadas líneas impresas: no se muestran más.';con.appendChild(d)}return}
+const d=document.createElement('div');if(c)d.className=c;d.textContent=s;con.appendChild(d);con.scrollTop=con.scrollHeight}
+function hintFor(s){const H=[[/IndentationError|unexpected indent|expected an indented/,'Revisá la sangría: los espacios al principio de las líneas dentro de if, for, while y def.'],
+[/SyntaxError/,'Revisá los dos puntos (:) al final de if, for, while y def, y que cierren paréntesis y comillas.'],
+[/NameError/,'Usaste una variable o función que no existe. ¿Está escrita igual en todos lados? Python distingue mayúsculas.'],
+[/TypeError/,'Estás mezclando tipos (por ejemplo texto con número). ¿Convertiste con int() o float()?'],
+[/KeyError/,'Esa clave no está en el diccionario. Revisá cómo la escribiste.'],
+[/IndexError/,'Te pasaste del largo de la lista.']];
+for(const[r,t]of H)if(r.test(s)){out('Pista: '+t,'h');break}}
+function pyStatus(){const st=$('pyst'),run=$('run'),stop=$('stop');if(!st)return;
+st.className='mono'+(wReady&&!busy?' ok':'');
+st.textContent=pyFail?'No se pudo cargar Python: '+failMsg:!wReady?'Cargando Python… la primera vez tarda unos segundos':busy?'Ejecutando…':'Python listo';
+run.disabled=!wReady||busy;stop.disabled=!busy||mode==='m';stop.hidden=mode==='m'}
+function runCode(){if(!wReady||busy)return;const code=$('ed').value;S.code[S.cur]=code;save();
+lines=0;out('▶ Ejecutando…','s');busy=true;pyStatus();
+if(mode==='w'){W.postMessage(code);killT=setTimeout(()=>stopRun(LOOPMSG),8000);return}
+setTimeout(async()=>{const ns=mpy.globals.get('dict')();
+ try{mpy.runPython(GUARD,{globals:ns});await mpy.runPythonAsync(code,{globals:ns})}
+ catch(err){const s=String(err.message);if(s.includes('__loop__'))out(LOOPMSG,'e');else{const c=cleanErr(s);out(c,'e');hintFor(c)}}
+ finally{try{mpy.runPython('import sys\nsys.settrace(None)')}catch(e){}ns.destroy();busy=false;out('— fin del programa —','s');pyStatus()}},30)}
+function stopRun(msg){if(!busy||mode==='m')return;clearTimeout(killT);busy=false;W.terminate();lines=0;out(msg,'e');boot()}
+function edKey(e){const ed=e.target;
+const ins=t=>{if(!document.execCommand('insertText',false,t)){ed.setRangeText(t,ed.selectionStart,ed.selectionEnd,'end');S.code[S.cur]=ed.value;save()}};
+if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();runCode()}
+else if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();ins('    ')}
+else if(e.key==='Enter'){const v=ed.value,s=ed.selectionStart,line=v.slice(v.lastIndexOf('\n',s-1)+1,s);
+e.preventDefault();ins('\n'+line.match(/^ */)[0]+(/:\s*$/.test(line)?'    ':''))}}
+function allCode(){return '# Operación Núcleo - Alumno: '+S.team+' - Curso: '+S.course+'\n\n'+ROOMS.map((r,i)=>S.code[i]!=null?'# ===== '+(r.boss?'boss':'sala'+(i+1))+'.py ('+r.name+') =====\n'+S.code[i].trim()+'\n':'').join('\n')}
+async function copyAll(){try{await navigator.clipboard.writeText(allCode());toast('Código copiado')}catch(e){toast('No se pudo copiar')}}
+
+function renderTokens(){
+$('tokens').innerHTML=TOKENS.map(t=>`<button class="tok ${S.tok[t.k]?'used':''}" data-k="${t.k}" ${S.tok[t.k]?'disabled':''}><span>${t.t}<small>${t.d}</small></span><span>${S.tok[t.k]?'Usado':'Usar'}</span></button>`).join('')}
+function renderStats(){$('team').textContent=S.team||'—';$('xp').textContent=S.xp;$('mute').textContent=S.mute?'Apagado':'Activado'}
+function renderAll(){renderStats();renderMap();renderRoom();renderTokens()}
+
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,1800)}
+
+async function tryCode(ev){
+ev.preventDefault();const inp=$('code'),v=norm(inp.value),m=$('msg');if(!v)return;
+if(S.fin||S.over){m.className='bad';m.textContent='La partida ya terminó.';return}
+const h=await hash(v);
+if(h===ROOMS[S.cur].h){
+const boss=ROOMS[S.cur].boss;S.xp+=boss?200:100;S.sol[S.cur]=1;
+if(boss){S.fin=true;S.finTime=Date.now();save();sfx.win();renderAll();showLicense();return}
+S.cur=nextOpen();save();sfx.ok();toast('¡Puerta abierta! +100 XP');renderAll();
+if(ROOMS[S.cur].boss)setTimeout(sfx.boss,700);window.scrollTo({top:0,behavior:'smooth'})}
+else{S.xp=S.xp-5;save();renderStats();sfx.bad();m.className='bad';m.textContent='Código incorrecto (−5 XP). Revisá tu programa.';inp.classList.remove('shake');void inp.offsetWidth;inp.classList.add('shake')}}
+
+const HINT_COST=[20,50];
+function skipBox(r,passed){if(S.fin||S.over||passed)return '';
+if(r.boss){const sk=skipped();return sk.length?`<div class="skipbox"><b>Ojo:</b> salteaste ${sk.length===1?'la sala':'las salas'} ${sk.map(i=>S.on.indexOf(i)+1).join(', ')}. Al vencer a VIRUS-13 termina el examen: si querés intentarlas, volvé desde el mapa antes.</div>`:''}
+if(S.skip[S.cur])return '<div class="skipbox">Salteaste esta sala. Si la resolvés ahora, suma los 100 XP igual.</div>';
+return '<div class="skipbox"><button type="button" id="skipBtn">Saltear sala</button>¿Te trabaste? Pasá a la siguiente: esta no suma XP, pero podés volver después desde el mapa.</div>'}
+function skipRoom(){const b=$('skipBtn');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro? Tocá de nuevo';return}
+S.skip[S.cur]=1;S.cur=nextOpen();save();toast('Sala salteada. Podés volver desde el mapa.');renderAll();window.scrollTo({top:0,behavior:'smooth'})}
+function nota(){return Math.max(1,Math.round(S.xp/(100*(S.on.length-1)+200)*100)/10)}
+function notaTxt(){return nota().toLocaleString('es-AR',{maximumFractionDigits:1})}
+function rank(x){const p=x/(100*(S.on.length-1)+200);return p>=.94?'Arquitecto':p>=.75?'Hacker':p>=.5?'Dev':'Aprendiz'}
+/* Link al Google Form del profe (lo genera crear-form-operacion-nucleo.gs). Vacío = sin botón de envío. */
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbySf-zda8mSq4stma1m7Xb3oRk9y9hj5Lj4-frDdbUwjIUmEm-uMHE1KS6-FNm-E2FXIA/exec';
+const FORM_URL='https://docs.google.com/forms/d/e/1FAIpQLSfvw-EmPGaJGilV7jOrSFVqYsVOhXyyMlC49BIp3HpgX4_nuQ/viewform?usp=pp_url&entry.1616933873=__F0__&entry.1462173813=__F1__&entry.1299804880=__F2__&entry.1228313284=__F3__&entry.1383059215=__F4__&entry.248497308=__F5__&entry.2124244374=__F6__&entry.1676408197=__F7__&entry.1890609048=__F8__&entry.1014108542=__F9__';
+function solvedTxt(){const sk=skipped().map(i=>S.on.indexOf(i)+1);return S.on.filter(i=>S.sol[i]).length+' de '+S.on.length+(sk.length?' · salteó: '+sk.join(', '):'')}
+function sendFields(){const left=Math.max(0,S.end-(S.finTime||Date.now())),sec=Math.round(left/1000);
+let code=allCode().split('\n').filter(l=>!/^\s*#(?!\s*=====)/.test(l)&&l.trim()).join('\n');
+if(code.length>2500)code=code.slice(0,2500)+'\n# (recortado)';
+const f=[S.team,S.members,S.course,String(S.xp),rank(S.xp)+' · Nota '+notaTxt()+(S.fin?'':' (sin jefe)')+(S.tampered?' · PARTIDA ALTERADA':''),solvedTxt(),S.on.map(i=>SHORT[i]).join(', '),'quedaban '+Math.floor(sec/60)+' min '+(sec%60)+' s de '+S.dur+' min · partida '+S.gid,'',code];
+f[8]=sha256('n13v|'+[0,1,2,3,4,5,6,7,9].map(i=>f[i].replace(/\s+/g,'')).join('|')).slice(0,8);return f}
+async function sendResult(){const b=$('sendBtn'),m=$('sendMsg');b.disabled=true;b.textContent='Enviando…';
+if(SCRIPT_URL){try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),25000);
+ const r=await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({f:sendFields()}),signal:ctl.signal});clearTimeout(t);
+ const j=await r.json();if(!j.ok)throw new Error(j.error||'rechazado');
+ S.sent=S.gid;save();b.textContent='Enviado ✔';m.textContent='Listo, el profe ya tiene tu resultado.';m.style.color='var(--ok)';sfx.ok()}
+catch(e){console.warn('Envío:',e);b.disabled=false;b.textContent='Reintentar envío';m.textContent='No se pudo enviar. ¿Hay internet? Probá de nuevo o llamá al profe.';m.style.color='var(--acc)'}return}
+const u=new URL(FORM_URL),body=new URLSearchParams(),f=sendFields();
+u.searchParams.forEach((v,k)=>{if(k.startsWith('entry.')){const i=+((v.match(/^__F(\d)__$/)||[])[1]);body.append(k,isNaN(i)?v:f[i])}});
+try{await fetch(u.origin+u.pathname.replace(/viewform$/,'formResponse'),{method:'POST',mode:'no-cors',body});
+ S.sent=S.gid;save();b.textContent='Enviado ✔';m.textContent='Listo, el resultado le llegó al profe.';m.style.color='var(--ok)';sfx.ok()}
+catch(e){b.disabled=false;b.textContent='Reintentar envío';m.textContent='No se pudo enviar. ¿Hay internet? Probá de nuevo o llamá al profe.';m.style.color='var(--acc)'}}
+function sendUrl(){if(!FORM_URL)return '';const f=sendFields();let u=FORM_URL;f.forEach((v,i)=>{u=u.split('__F'+i+'__').join(encodeURIComponent(v))});return u}
+function finish(){if(S.fin||S.over)return;S.over=true;S.finTime=Date.now();save();renderAll();tick();showLicense()}
+function showLicense(){
+const left=Math.max(0,S.end-S.finTime),hints=Object.values(S.hints).reduce((a,b)=>a+b,0);
+const d=new Date(S.finTime||Date.now());
+$('lic').innerHTML=`<small>Licencia de Programador Python · Operación Núcleo · Emitida por Prof. Federico Marazzi</small><h2>${esc(S.team)}</h2>
+<div class="lrow"><div><small>Nota</small><div class="rank">${notaTxt()}</div></div><div><small>Rango · XP</small><b>${rank(S.xp)} · ${S.xp} XP</b></div></div>
+<p style="margin:0 0 12px"><small>Curso</small><br>${esc(S.course)}</p>
+<div class="lrow"><div><small>Salas superadas</small><b>${solvedTxt()}</b></div><div><small>Pistas usadas</small><b>${hints}</b></div></div>
+<p style="margin:0 0 12px"><small>Temas del examen:</small><br>${S.on.map(i=>SHORT[i]).join(' · ')}</p>
+<div class="lrow"><div><small>Tiempo que sobró</small><b class="mono">${fmt(left)}</b></div><div><small>Fecha</small><b>${d.toLocaleDateString('es-AR')}</b></div></div>
+${S.tampered?'<p style="margin:6px 0 10px;color:var(--acc);font-weight:600">Los datos de esta partida fueron modificados fuera del juego. El profe lo va a ver.</p>':''}<p style="margin:6px 0 16px">${S.fin?'VIRUS-13 fue eliminado.':'Partida entregada: VIRUS-13 sigue en pie.'} ${FORM_URL?'Tocá <b>Enviar resultado al profe</b>: se manda solo, no hay que completar nada.':'Mostrale esta pantalla al profe.'}</p>
+<div class="row">${FORM_URL?`<button class="send" id="sendBtn"${S.sent===S.gid?' disabled':''}>${S.sent===S.gid?'Enviado ✔':'Enviar resultado al profe'}</button>`:''}<button ${FORM_URL?'':'class="main"'} id="licCopy">Copiar código</button><button id="closeLic">Ver salas</button></div><p id="sendMsg" role="status" style="min-height:22px;margin:8px 0 0"></p>`;
+$('end').hidden=false;$('closeLic').onclick=()=>$('end').hidden=true;$('licCopy').onclick=copyAll;if($('sendBtn'))$('sendBtn').onclick=sendResult}
+
+function fmt(ms){const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function tick(){if(!S.end){$('timer').textContent='--:--';return}if(!S.fin&&!S.over&&Date.now()>=S.end){toast('¡Se terminó el tiempo!');finish();return}const left=(S.fin||S.over?S.finTime:Date.now());const r=S.end-left;$('timer').textContent=r>0?fmt(r):'00:00';$('timer').classList.toggle('low',r<5*60000)}
+
+$('startForm').addEventListener('submit',e=>{e.preventDefault();const n=$('teamName').value.trim(),cu=$('course').value.trim();if(!n||!cu)return;const mins=Math.min(240,Math.max(10,+$('mins').value||80));
+S=fresh();S.team=n;S.course=cu;S.end=Date.now()+mins*60000;S.start=Date.now();S.dur=mins;S.gid=[...crypto.getRandomValues(new Uint8Array(3))].map(b=>b.toString(16).padStart(2,'0')).join('');
+S.on=[...document.querySelectorAll('#topics input:checked')].map(c=>+c.value).sort((a,b)=>a-b);S.cur=S.on[0];save();$('start').hidden=true;ctx();sfx.ok();renderAll();tick()});
+$('tokens').addEventListener('click',e=>{const b=e.target.closest('.tok');if(!b||b.disabled)return;const k=b.dataset.k;S.tok[k]=1;
+if(k==='tiempo')S.end+=5*60000;if(k==='pista')S.free=true;sfx.hint();save();renderAll();tick();toast(k==='pista'?'Próxima pista gratis':k==='tiempo'?'+5 minutos':'Consulta activada')});
+$('map').addEventListener('click',e=>{const b=e.target.closest('.node');if(!b||b.disabled)return;S.cur=+b.dataset.i;if((S.fin&&ROOMS[S.cur].boss)||S.over){showLicense()}save();renderAll()});
+$('copyAll').onclick=copyAll;
+$('finishBtn').onclick=()=>{if(S.fin||S.over){showLicense();return}$('finishDlg').hidden=false};
+$('noFinish').onclick=()=>$('finishDlg').hidden=true;
+$('yesFinish').onclick=()=>{$('finishDlg').hidden=true;finish()};
+$('mute').onclick=()=>{S.mute=!S.mute;save();renderStats()};
+const PIN_H='7dea231e9fcb98fd';
+$('reset').onclick=()=>{$('pin').value='';$('pinMsg').textContent='';$('confirm').hidden=false;$('pin').focus()};
+$('noReset').onclick=()=>$('confirm').hidden=true;
+$('yesReset').onclick=()=>{if(sha256('pin|'+$('pin').value.trim()).slice(0,16)!==PIN_H){$('pinMsg').textContent='PIN incorrecto.';sfx.bad();return}S=fresh();save();$('confirm').hidden=true;$('end').hidden=true;$('start').hidden=false;$('teamName').value='';renderAll();tick()};
+$('end').addEventListener('click',e=>{if(e.target.id==='end')$('end').hidden=true});
+
+load();
+if(S.team)$('start').hidden=true;
+if(!S.on.includes(S.cur))S.cur=nextOpen();
+$('topics').innerHTML=ROOMS.map((r,i)=>`<label><input type="checkbox" value="${i}" checked ${r.boss?'disabled':''}>${SHORT[i]}${r.boss?' (jefe final, siempre va)':''}</label>`).join('');
+boot();renderAll();tick();setInterval(tick,1000);
+
+/* ================= Modo 3D: la base se recorre caminando =================
+ * Todo lo del examen (consignas, editor, Python, pistas, comodines, mapa, saltear, entregar)
+ * es exactamente la pantalla de siempre: se abre al usar la terminal de cada sala.
+ * Si la compu no tiene WebGL o three.js no carga, queda el modo clásico (2D). */
+const MODE_K='n13-modo';
+const pref=()=>{try{return localStorage.getItem(MODE_K)||''}catch(e){return ''}};
+function hasGL(){try{const c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return false}}
+const GL_OK=hasGL(),TOUCH=matchMedia('(hover: none) and (pointer: coarse)').matches;
+const W3={on:false};
+$('modeBtn').onclick=()=>{try{localStorage.setItem(MODE_K,W3.on?'2d':'3d')}catch(e){}location.reload()};
+if(GL_OK&&!TOUCH){$('modeBtn').hidden=false;$('modeBtn').textContent='Pasar al modo 3D'}
+if(GL_OK&&!TOUCH&&pref()!=='2d'){
+ import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')
+ .then(T=>Promise.race([document.fonts?document.fonts.ready:null,new Promise(r=>setTimeout(r,2500))]).then(()=>start3D(T)))
+ .catch(e=>console.warn('Modo 3D no disponible, sigo en 2D:',e))}
+
+function start3D(T){
+let R;try{R=new T.WebGLRenderer({canvas:$('world'),antialias:true})}catch(e){console.warn('WebGL:',e);return}
+W3.on=true;document.body.classList.add('w3','paused');$('modeBtn').textContent='Pasar al modo clásico (2D)';
+R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
+const BG=0x07151a,scene=new T.Scene();scene.background=new T.Color(BG);scene.fog=new T.Fog(BG,14,46);
+const cam=new T.PerspectiveCamera(70,1,.05,160);cam.rotation.order='YXZ';scene.add(cam);
+scene.add(new T.HemisphereLight(0xd6f5ef,0x1a3533,1.3));
+const headLamp=new T.PointLight(0xfff1dc,6,9,1.6);cam.add(headLamp);
+const resize=()=>{R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};
+addEventListener('resize',resize);resize();
+
+/* ---- texturas dibujadas en canvas (no hace falta descargar imágenes) ---- */
+const tex=(w,h,draw,rep=true)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');if(draw)draw(g,w,h);
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.g=g;return t};
+const wallT=tex(256,256,(g,w,h)=>{g.fillStyle='#1c4045';g.fillRect(0,0,w,h);g.fillStyle='#163438';g.fillRect(0,h*.82,w,h*.18);
+ g.strokeStyle='#0b2023';g.lineWidth=6;g.strokeRect(3,3,w-6,h-6);g.strokeStyle='#2d5d61';g.lineWidth=2;g.strokeRect(18,18,w-36,h*.82-30);
+ g.fillStyle='#2a575b';for(let i=0;i<3;i++)g.fillRect(30,34+i*14,70,5)});
+const floorT=tex(256,256,(g,w,h)=>{g.fillStyle='#10262a';g.fillRect(0,0,w,h);g.strokeStyle='#244b4f';g.lineWidth=5;g.strokeRect(0,0,w,h);
+ g.fillStyle='#1d3f43';for(const[x,y]of[[16,16],[w-16,16],[16,h-16],[w-16,h-16]]){g.beginPath();g.arc(x,y,5,0,7);g.fill()}});
+const crateT=tex(128,128,(g,w,h)=>{g.fillStyle='#5a4a32';g.fillRect(0,0,w,h);g.strokeStyle='#3a2f1f';g.lineWidth=10;g.strokeRect(5,5,w-10,h-10);
+ g.lineWidth=8;g.beginPath();g.moveTo(8,8);g.lineTo(w-8,h-8);g.moveTo(w-8,8);g.lineTo(8,h-8);g.stroke()});
+const doorT=tex(256,320,(g,w,h)=>{g.fillStyle='#3d555a';g.fillRect(0,0,w,h);g.fillStyle='#2b3f43';g.fillRect(w/2-3,0,6,h);
+ for(let i=-8;i<16;i++){g.fillStyle=i%2?'#f2b233':'#1d1d1d';g.beginPath();g.moveTo(i*24,h-40);g.lineTo(i*24+24,h-40);g.lineTo(i*24+64,h);g.lineTo(i*24+40,h);g.fill()}
+ g.strokeStyle='#22363a';g.lineWidth=8;g.strokeRect(4,4,w-8,h-8)},false);
+const M={wall:new T.MeshLambertMaterial({map:wallT}),floor:new T.MeshLambertMaterial({map:floorT}),ceil:new T.MeshLambertMaterial({color:0x0c1d20}),
+ crate:new T.MeshLambertMaterial({map:crateT}),metal:new T.MeshLambertMaterial({color:0x2c474b}),door:new T.MeshLambertMaterial({map:doorT})};
+const ACC=['#4fd1c5','#f6c445','#ff8a5b','#7fe0b0','#8fb3ff','#d68cff','#5be0ff','#ff3b2b'];
+const STC={ok:'#7fe0b0',skip:'#ffc861',lock:'#ff4a3a'};
+const FONT_T='"Chakra Petch",sans-serif',FONT_B='"IBM Plex Sans",sans-serif',FONT_M='"JetBrains Mono",monospace';
+function wrapTxt(g,text,maxW){const L=[];let cur='';for(const w of String(text).split(' ')){const t=cur?cur+' '+w:w;if(g.measureText(t).width>maxW&&cur){L.push(cur);cur=w}else cur=t}if(cur)L.push(cur);return L}
+function panelBg(g,w,h,col){g.fillStyle='rgba(6,17,16,.92)';g.fillRect(0,0,w,h);g.strokeStyle=col;g.lineWidth=8;g.strokeRect(4,4,w-8,h-8)}
+
+let G=null,rooms=[],cols=[],sig=null,jump=null,termRoom=-1,paused=true,drag=false,near=null,t=0;
+const P={x:0,z:6,yaw:0,pitch:0},K={};
+function own(m){m.userData.own=1;return m}
+function box(w,h,d,mat,x,y,z,tile=2,solid=false){const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv,dims=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
+ for(let f=0;f<6;f++)for(let v=0;v<4;v++){const i=f*4+v;uv.setXY(i,uv.getX(i)*dims[f][0]/tile,uv.getY(i)*dims[f][1]/tile)}
+ const m=new T.Mesh(g,mat);m.position.set(x,y,z);G.add(m);if(solid)cols.push({x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2});return m}
+function sign(w,h,px,draw,x,y,z,ry=0){const t=tex(Math.round(w*px),Math.round(h*px),draw,false);
+ const m=new T.Mesh(new T.PlaneGeometry(w,h),own(new T.MeshBasicMaterial({map:t,transparent:true})));m.position.set(x,y,z);m.rotation.y=ry;G.add(m);return m}
+function strip(x,y,z,len,col){const m=new T.Mesh(new T.BoxGeometry(.14,.05,len),own(new T.MeshBasicMaterial({color:col})));m.position.set(x,y,z);G.add(m)}
+
+function drawScreen(rm){const g=rm.scr.g,w=512,h=300,r=ROOMS[rm.ri],st=rm.state,col=STC[st];
+ g.fillStyle='#04100f';g.fillRect(0,0,w,h);g.fillStyle='rgba(127,224,176,.06)';for(let y=0;y<h;y+=4)g.fillRect(0,y,w,1);
+ g.strokeStyle=col;g.lineWidth=6;g.strokeRect(3,3,w-6,h-6);
+ g.fillStyle='#a9c4c0';g.font='600 24px '+FONT_M;g.fillText(r.boss?'> JEFE FINAL':'> SALA '+(rm.k+1)+' DE '+(rooms.length-1||S.on.length-1),24,46);
+ g.fillStyle='#e8f2ef';g.font='700 46px '+FONT_T;g.fillText(r.name,24,100);
+ g.fillStyle='#a9c4c0';g.font='22px '+FONT_B;wrapTxt(g,r.topic,w-48).slice(0,2).forEach((l,i)=>g.fillText(l,24,136+i*28));
+ g.fillStyle=col;g.font='700 36px '+FONT_T;
+ g.fillText(st==='ok'?(r.boss?'VIRUS-13 ELIMINADO':'RESUELTA ✓'):st==='skip'?'SALTEADA »':r.boss?'ATAQUE PENDIENTE':'PUERTA BLOQUEADA',24,224);
+ g.fillStyle='#e8f2ef';g.font='600 22px '+FONT_M;g.fillText(S.over&&!S.fin?'Partida entregada':'[E] usar la terminal',24,270);
+ rm.scr.needsUpdate=true}
+
+function makeDoor(z){const mesh=box(2.4,3,.16,M.door,0,1.5,z,2.4);
+ const lamp=own(new T.MeshBasicMaterial({color:STC.lock}));
+ for(const s of[1,-1]){const l=new T.Mesh(new T.BoxGeometry(.6,.14,.06),lamp);l.position.set(0,3.25,z+s*.18);G.add(l)}
+ const d={mesh,lamp,y:1.5,open:false};cols.push({x1:-1.2,x2:1.2,z1:z-.1,z2:z+.1,door:d});return d}
+
+function build(){
+ if(G){scene.remove(G);G.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.userData.own){if(o.material.map)o.material.map.dispose();o.material.dispose()}})}
+ G=new T.Group();scene.add(G);rooms=[];cols=[];
+ /* Entrada de la base */
+ const LW=8,LH=4;
+ box(LW,.2,8,M.floor,0,-.1,4);box(LW,.2,8,M.ceil,0,LH+.1,4);
+ box(.3,LH,8,M.wall,-LW/2-.15,LH/2,4,2,true);box(.3,LH,8,M.wall,LW/2+.15,LH/2,4,2,true);box(LW+.6,LH,.3,M.wall,0,LH/2,8.15,2,true);
+ strip(-2,LH-.02,4,7,'#7fe0b0');strip(2,LH-.02,4,7,'#7fe0b0');
+ sign(4.6,2.6,220,(g,w,h)=>{panelBg(g,w,h,'#ff6b4a');g.fillStyle='#e8f2ef';g.font='700 92px '+FONT_T;g.fillText('OPERACIÓN',40,120);
+  g.fillStyle='#ff6b4a';g.fillText('NÚCLEO',40,215);g.fillStyle='#a9c4c0';g.font='31px '+FONT_B;
+  wrapTxt(g,'Una IA rebelde, VIRUS-13, tomó el núcleo de la escuela y bloqueó todas las puertas. En cada sala hay una terminal: resolvé su programa en Python y la puerta se abre.',w-80).forEach((l,i)=>g.fillText(l,40,290+i*42))},
+  -LW/2+.02,2.1,4.2,Math.PI/2);
+ sign(4.2,2.6,220,(g,w,h)=>{panelBg(g,w,h,'#7fe0b0');g.fillStyle='#7fe0b0';g.font='700 56px '+FONT_T;g.fillText('CONTROLES',40,90);
+  g.font='600 32px '+FONT_B;g.fillStyle='#e8f2ef';
+  ['W A S D / flechas: caminar','Shift: correr','Mouse: mirar (o arrastrar con clic)','E o clic: usar terminal','Esc: pausa / volver de la terminal'].forEach((l,i)=>g.fillText(l,40,150+i*50));
+  g.fillStyle='#a9c4c0';g.font='26px '+FONT_B;g.fillText('Creado por Prof. Federico Marazzi',40,h-30)},
+  LW/2-.02,2.1,4.2,-Math.PI/2);
+ /* Salas, una detrás de otra hacia adelante */
+ let z0=0,prevW=LW,prevH=LH,prev=null;
+ S.on.forEach((ri,k)=>{const r=ROOMS[ri],boss=!!r.boss,W=boss?14:10,L=boss?16:12,H=boss?6:4,z1=z0-L,zm=(z0+z1)/2,acc=ACC[ri]||'#7fe0b0';
+  const pw=Math.max(W,prevW),ph=Math.max(H,prevH),sw=pw/2-1.2;
+  box(sw,ph,.3,M.wall,-(1.2+sw/2),ph/2,z0,2,true);box(sw,ph,.3,M.wall,1.2+sw/2,ph/2,z0,2,true);box(2.4,ph-3,.3,M.wall,0,3+(ph-3)/2,z0);
+  if(prev)prev.door=makeDoor(z0);
+  box(W,.2,L,M.floor,0,-.1,zm);box(W,.2,L,M.ceil,0,H+.1,zm);
+  box(.3,H,L,M.wall,-W/2-.15,H/2,zm,2,true);box(.3,H,L,M.wall,W/2+.15,H/2,zm,2,true);
+  strip(-W/4,H-.02,zm,L-1.5,acc);strip(W/4,H-.02,zm,L-1.5,acc);
+  const light=new T.PointLight(acc,boss?40:22,boss?24:15,1.3);light.position.set(0,H-.6,zm);G.add(light);
+  const rm={ri,k,z0,z1,W,boss,state:'',door:null,light,virus:null};
+  /* terminal */
+  const tx=boss?0:-3,tz=boss?z1+7:z1+.75;
+  box(1.6,1,.7,M.metal,tx,.5,tz,2,true);
+  rm.scr=tex(512,300,null,false);
+  const frame=new T.Mesh(new T.BoxGeometry(1.6,1,.08),M.metal);frame.position.set(tx,1.58,tz-.18);frame.rotation.x=-.18;G.add(frame);
+  const scr=new T.Mesh(new T.PlaneGeometry(1.48,.87),own(new T.MeshBasicMaterial({map:rm.scr})));scr.position.z=.045;frame.add(scr);
+  rm.term={x:tx,z:tz};
+  /* cartel de la sala */
+  const title=boss?'JEFE FINAL':'SALA '+(k+1);
+  sign(boss?5:3.2,boss?1.5:1.7,200,(g,w,h)=>{panelBg(g,w,h,acc);g.fillStyle=acc;g.font='700 '+(boss?64:58)+'px '+FONT_T;g.fillText(title,32,boss?80:78);
+   g.fillStyle='#e8f2ef';g.font='700 '+(boss?50:44)+'px '+FONT_T;g.fillText(r.name,32,boss?140:140);
+   if(!boss){g.fillStyle='#a9c4c0';g.font='26px '+FONT_B;wrapTxt(g,r.topic,w-64).slice(0,2).forEach((l,i)=>g.fillText(l,32,190+i*32))}},
+   boss?0:3.2,boss?4.9:2.25,z1+.17);
+  if(!boss){
+   for(const[cx,cz,s,y]of[[W/2-.75,z0-1.6,1.1,0],[W/2-.75,z0-2.8,1.1,0],[W/2-.75,z0-2.2,.8,1.1],[-W/2+.7,z0-1.5,.9,0],[W/2-1.1,z1+2,1.2,0]]){
+    const c=box(s,s,s,M.crate,cx,y+s/2,cz,s,y===0);c.rotation.y=((k*7+cx*3)%5)*.04}
+  }else{
+   for(const[px,pz]of[[-5.2,z1+3],[5.2,z1+3],[-5.2,z0-4],[5.2,z0-4]]){box(.8,H,.8,M.metal,px,H/2,pz,2,true);box(.1,H-.4,.1,own(new T.MeshBasicMaterial({color:acc})),px,H/2,pz+.42)}
+   const vg=new T.Group();vg.position.set(0,3,z1+3);
+   vg.add(new T.Mesh(new T.IcosahedronGeometry(1.3,1),own(new T.MeshBasicMaterial({color:0xff3b2b,wireframe:true}))));
+   vg.add(new T.Mesh(new T.SphereGeometry(.7,20,14),own(new T.MeshBasicMaterial({color:0xff6b4a}))));
+   const ring=new T.Mesh(new T.TorusGeometry(2,.05,6,56),own(new T.MeshBasicMaterial({color:0xffb199})));ring.rotation.x=Math.PI/2;vg.add(ring);
+   G.add(vg);rm.virus=vg}
+  rooms.push(rm);prev=rm;z0=z1;prevW=W;prevH=H});
+ box(prevW+.6,prevH,.3,M.wall,0,prevH/2,z0-.15,2,true);
+ syncRooms(true)}
+
+const stOf=rm=>S.sol[rm.ri]?'ok':S.skip&&S.skip[rm.ri]?'skip':'lock';
+const reachable=rm=>rooms.slice(0,rm.k).every(r=>r.state!=='lock');
+const termIsOpen=()=>document.body.classList.contains('termopen');
+const anyDlg=()=>['start','finishDlg','confirm','end'].some(id=>!$(id).hidden);
+function doorSfx(){tone(196,0,.18,'square',.05);tone(262,.1,.18,'square',.05);tone(392,.22,.35,'triangle',.06)}
+function syncRooms(init){for(const rm of rooms){const st=stOf(rm);if(st===rm.state)continue;const was=rm.state;rm.state=st;drawScreen(rm);
+ if(rm.door){rm.door.lamp.color.set(STC[st]);if(init||was===''){rm.door.y=st==='lock'?1.5:4.6;rm.door.mesh.position.y=rm.door.y;rm.door.open=st!=='lock'}}
+ if(!init&&was!==''&&st!=='lock'&&rm.door){doorSfx();
+  if(termIsOpen()){if(jump!=null)jump=rm.ri;setTimeout(()=>closeTerm(false,st==='ok'?'¡Puerta abierta! Pasá a la sala siguiente.':'Sala salteada: la puerta quedó abierta. Podés volver cuando quieras.'),1500)}}}}
+
+function place(rm){P.x=rm.term.x;P.z=rm.term.z+1.8;P.yaw=0;P.pitch=-.12}
+function spawn(){const fresh0=!Object.keys(S.sol).length&&!Object.keys(S.skip||{}).length;
+ if(!S.team||fresh0){P.x=0;P.z=6;P.yaw=0;P.pitch=0;return}
+ const rm=rooms.find(r=>r.ri===S.cur&&reachable(r))||rooms.find(r=>r.ri===nextOpen());if(rm)place(rm)}
+
+function setPaused(v,msg){paused=v;document.body.classList.toggle('paused',v);if(msg!==undefined)$('pauseMsg').textContent=msg}
+function lock(){setPaused(false);if(drag)return;try{const p=$('world').requestPointerLock();if(p&&p.catch)p.catch(()=>{drag=true})}catch(e){drag=true}}
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!termIsOpen())setPaused(true,'')});
+document.addEventListener('pointerlockerror',()=>{drag=true});
+
+function openTerm(rm){if(!rm)return;termRoom=rm.ri;jump=null;S.cur=rm.ri;save();
+ document.body.classList.add('termopen');if(document.pointerLockElement)document.exitPointerLock();
+ $('termWhere').textContent='Terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name;
+ renderAll();$('term').scrollTop=0;if((S.fin&&ROOMS[S.cur].boss)||S.over)showLicense();
+ setTimeout(()=>{const e=$('ed');if(e&&!S.over&&!S.fin&&!anyDlg())e.focus({preventScroll:true})},60)}
+function closeTerm(gesture,msg){if(!termIsOpen())return;document.body.classList.remove('termopen');
+ if(jump!=null&&jump!==termRoom){const rm=rooms.find(r=>r.ri===jump);if(rm&&reachable(rm))place(rm)}
+ jump=null;termRoom=-1;for(const k in K)K[k]=false;
+ if(gesture)lock();else setPaused(true,msg||'')}
+$('backWalk').onclick=()=>closeTerm(true);
+$('goWalk').onclick=()=>{$('pauseMsg').textContent='';ctx();lock()};
+$('goPanel').onclick=()=>openTerm(rooms.find(r=>r.ri===S.cur&&reachable(r))||rooms.find(r=>r.ri===nextOpen()));
+$('map').addEventListener('click',e=>{const b=e.target.closest('.node');if(b&&!b.disabled)jump=+b.dataset.i;
+ const rm=rooms.find(r=>r.ri===S.cur);if(rm)$('termWhere').textContent='Terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name});
+
+/* ---- controles ---- */
+const MOVE=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space'];
+addEventListener('keydown',e=>{
+ if(termIsOpen()){if(e.key==='Escape'&&!anyDlg()){e.preventDefault();closeTerm(false)}return}
+ if(anyDlg()||e.target.tagName==='INPUT')return;
+ if(e.key==='Escape'&&drag&&!paused){setPaused(true,'');return}
+ if(paused)return;
+ if(MOVE.includes(e.code)){K[e.code]=true;e.preventDefault()}
+ if(e.code==='KeyE'&&near){e.preventDefault();openTerm(near)}});
+addEventListener('keyup',e=>{K[e.code]=false});
+addEventListener('blur',()=>{for(const k in K)K[k]=false});
+const look=(dx,dy)=>{P.yaw-=dx*.0022;P.pitch=Math.max(-1.35,Math.min(1.35,P.pitch-dy*.0022))};
+let dragging=false,downAt=null;
+$('world').addEventListener('mousedown',e=>{if(paused)return;downAt=[e.clientX,e.clientY];if(drag)dragging=true});
+addEventListener('mouseup',e=>{dragging=false;if(!downAt||paused||termIsOpen())return;
+ const moved=Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1]);downAt=null;
+ if(document.pointerLockElement||moved<6){if(near)openTerm(near);else if(!document.pointerLockElement&&!drag)lock()}});
+addEventListener('mousemove',e=>{if(termIsOpen()||paused)return;if(document.pointerLockElement)look(e.movementX,e.movementY);else if(dragging)look(e.movementX,e.movementY)});
+
+function blocked(x,z){const r=.35;for(const c of cols){if(c.door&&c.door.open)continue;if(x>c.x1-r&&x<c.x2+r&&z>c.z1-r&&z<c.z2+r)return true}return false}
+let bob=0,hudT=0;
+function move(dt,on){let f=0,s=0;
+ if(on){if(K.KeyW||K.ArrowUp)f++;if(K.KeyS||K.ArrowDown)f--;if(K.KeyD)s++;if(K.KeyA)s--;if(K.ArrowLeft)P.yaw+=1.9*dt;if(K.ArrowRight)P.yaw-=1.9*dt}
+ const run=K.ShiftLeft||K.ShiftRight,sp=(run?6.5:3.6)*dt,l=Math.hypot(f,s)||1;
+ const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
+ const dx=(fx*f+rx*s)/l*sp,dz=(fz*f+rz*s)/l*sp;
+ if(dx&&!blocked(P.x+dx,P.z))P.x+=dx;if(dz&&!blocked(P.x,P.z+dz))P.z+=dz;
+ const moving=on&&(f||s);if(moving)bob+=dt*(run?13:9);
+ cam.position.set(P.x,1.62+(moving?Math.sin(bob)*.045:0),P.z);cam.rotation.set(P.pitch,P.yaw,0)}
+function findNear(){near=null;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
+ for(const rm of rooms){if(!reachable(rm))continue;const dx=rm.term.x-P.x,dz=rm.term.z+.35-P.z,d=Math.hypot(dx,dz);
+  if(d<2.4&&(d<1.1||(dx*fx+dz*fz)/d>.35)){near=rm;break}}
+ const p=$('prompt'),txt=near?'<kbd>E</kbd>Usar terminal · '+esc(near.boss?'Jefe final':'Sala '+(near.k+1))+': '+esc(ROOMS[near.ri].name):'';
+ if(p.innerHTML!==txt)p.innerHTML=txt}
+function hud(){$('hName').textContent=S.team||'—';$('hXp').textContent=S.xp;$('hTime').textContent=$('timer').textContent;$('hTime').classList.toggle('low',$('timer').classList.contains('low'));
+ const here=rooms.find(r=>P.z<=r.z0&&P.z>r.z1);$('hWhere').textContent=here?(here.boss?'Jefe final':'Sala '+(here.k+1))+' · '+ROOMS[here.ri].name:'Entrada de la base';
+ const nx=rooms.find(r=>r.ri===nextOpen());
+ $('hGoal').textContent=S.fin?'VIRUS-13 eliminado · entregá desde el Panel del examen (Esc)':S.over?'Partida entregada':nx&&nx.state==='lock'?'Objetivo: '+(nx.boss?'derrotar a VIRUS-13':'terminal de la sala '+(nx.k+1)):'';
+ const h=rooms.map(r=>`<i class="${r.state==='ok'?'done':r.state==='skip'?'skip':''}${here===r?' here':''}${r.boss?' boss':''}">${r.state==='ok'?'✓':r.boss?'☠':r.state==='skip'?'»':r.k+1}</i>`).join('');
+ if($('hMap').innerHTML!==h)$('hMap').innerHTML=h}
+
+const clock=new T.Clock();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDelta());t+=dt;
+ const key=(S.gid||'-')+'|'+S.on.join(',');if(key!==sig){sig=key;build();spawn()}
+ syncRooms(false);
+ if(termIsOpen())return;
+ const dlg=anyDlg();if(dlg&&document.pointerLockElement)document.exitPointerLock();
+ $('pause').hidden=!(paused&&!dlg);
+ move(dt,!paused&&!dlg);
+ for(const rm of rooms){
+  if(rm.door){const d=rm.door,tg=rm.state!=='lock'?4.6:1.5;d.y+=(tg-d.y)*Math.min(1,dt*2.2);d.mesh.position.y=d.y;d.open=d.y>2.7}
+  if(rm.virus){const v=rm.virus;v.rotation.y+=dt*.8;v.children[0].rotation.x+=dt*.6;v.position.y=3+Math.sin(t*1.5)*.25;
+   const tg=S.fin?.001:1+Math.sin(t*4)*.04;v.scale.setScalar(v.scale.x+(tg-v.scale.x)*Math.min(1,dt*2));v.visible=v.scale.x>.01;rm.light.color.set(S.fin?'#7fe0b0':'#ff3b2b')}}
+ findNear();
+ if((hudT-=dt)<=0){hudT=.25;hud()}
+ R.render(scene,cam)}
+frame()}
+}
+</script>
+</body>
+</html>
