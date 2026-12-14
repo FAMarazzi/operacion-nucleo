@@ -458,6 +458,7 @@ function nota(){return Math.max(1,Math.round(S.xp/(100*(S.on.length-1)+200)*100)
 function notaTxt(){return nota().toLocaleString('es-AR',{maximumFractionDigits:1})}
 function rank(x){const p=x/(100*(S.on.length-1)+200);return p>=.94?'Arquitecto':p>=.75?'Hacker':p>=.5?'Dev':'Aprendiz'}
 /* Link al Google Form del profe (lo genera crear-form-operacion-nucleo.gs). Vacío = sin botón de envío. */
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx_ATWC7rPCcUcZLOdEAPnlc1DzA77oh_GjFbSQMxAkHhUA2Ip-70ZQhMXn7aNH9tuOfA/exec';
 const FORM_URL='https://docs.google.com/forms/d/e/1FAIpQLSfvw-EmPGaJGilV7jOrSFVqYsVOhXyyMlC49BIp3HpgX4_nuQ/viewform?usp=pp_url&entry.1616933873=__F0__&entry.1462173813=__F1__&entry.1299804880=__F2__&entry.1228313284=__F3__&entry.1383059215=__F4__&entry.248497308=__F5__&entry.2124244374=__F6__&entry.1676408197=__F7__&entry.1890609048=__F8__&entry.1014108542=__F9__';
 function solvedTxt(){const sk=skipped().map(i=>S.on.indexOf(i)+1);return S.on.filter(i=>S.sol[i]).length+' de '+S.on.length+(sk.length?' · salteó: '+sk.join(', '):'')}
 function sendFields(){const left=Math.max(0,S.end-(S.finTime||Date.now())),sec=Math.round(left/1000);
@@ -466,6 +467,11 @@ if(code.length>2500)code=code.slice(0,2500)+'\n# (recortado)';
 const f=[S.team,S.members,S.course,String(S.xp),rank(S.xp)+' · Nota '+notaTxt()+(S.fin?'':' (sin jefe)')+(S.tampered?' · PARTIDA ALTERADA':''),solvedTxt(),S.on.map(i=>SHORT[i]).join(', '),'quedaban '+Math.floor(sec/60)+' min '+(sec%60)+' s de '+S.dur+' min · partida '+S.gid,'',code];
 f[8]=sha256('n13v|'+[0,1,2,3,4,5,6,7,9].map(i=>f[i].replace(/\s+/g,'')).join('|')).slice(0,8);return f}
 async function sendResult(){const b=$('sendBtn'),m=$('sendMsg');b.disabled=true;b.textContent='Enviando…';
+if(SCRIPT_URL){try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),25000);
+ const r=await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({f:sendFields()}),signal:ctl.signal});clearTimeout(t);
+ const j=await r.json();if(!j.ok)throw new Error(j.error||'rechazado');
+ S.sent=S.gid;save();b.textContent='Enviado ✔';m.textContent='Listo, el profe ya tiene tu resultado.';m.style.color='var(--ok)';sfx.ok()}
+catch(e){console.warn('Envío:',e);b.disabled=false;b.textContent='Reintentar envío';m.textContent='No se pudo enviar. ¿Hay internet? Probá de nuevo o llamá al profe.';m.style.color='var(--acc)'}return}
 const u=new URL(FORM_URL),body=new URLSearchParams(),f=sendFields();
 u.searchParams.forEach((v,k)=>{if(k.startsWith('entry.')){const i=+((v.match(/^__F(\d)__$/)||[])[1]);body.append(k,isNaN(i)?v:f[i])}});
 try{await fetch(u.origin+u.pathname.replace(/viewform$/,'formResponse'),{method:'POST',mode:'no-cors',body});
