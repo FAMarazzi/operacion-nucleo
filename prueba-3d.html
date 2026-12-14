@@ -725,6 +725,7 @@ function syncRooms(init){for(const rm of rooms){const st=stOf(rm);if(st===rm.sta
  * y la cámara queda frente a la terminal, girando hacia la puerta mientras se abre. */
 let leaving=false,cine=null;
 function leaveTerm(rm,st){if(leaving)return;leaving=true;
+ const own_=rooms.find(r=>r.ri===(jump!=null?jump:termRoom));if(own_&&own_.door&&stOf(own_)!=='lock'){rm=own_;st=stOf(own_)}
  const g=$('granted');g.className='on'+(st==='skip'?' skip':'');
  g.firstElementChild.innerHTML=st==='ok'?'ACCESO CONCEDIDO ✓<small>La puerta se está abriendo</small>':'SALA SALTEADA »<small>La puerta queda abierta. Podés volver cuando quieras.</small>';
  setTimeout(()=>{$('term').classList.add('zout');
