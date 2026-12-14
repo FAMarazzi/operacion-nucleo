@@ -458,7 +458,7 @@ function nota(){return Math.max(1,Math.round(S.xp/(100*(S.on.length-1)+200)*100)
 function notaTxt(){return nota().toLocaleString('es-AR',{maximumFractionDigits:1})}
 function rank(x){const p=x/(100*(S.on.length-1)+200);return p>=.94?'Arquitecto':p>=.75?'Hacker':p>=.5?'Dev':'Aprendiz'}
 /* Link al Google Form del profe (lo genera crear-form-operacion-nucleo.gs). Vacío = sin botón de envío. */
-const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx_ATWC7rPCcUcZLOdEAPnlc1DzA77oh_GjFbSQMxAkHhUA2Ip-70ZQhMXn7aNH9tuOfA/exec';
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbySf-zda8mSq4stma1m7Xb3oRk9y9hj5Lj4-frDdbUwjIUmEm-uMHE1KS6-FNm-E2FXIA/exec';
 const FORM_URL='https://docs.google.com/forms/d/e/1FAIpQLSfvw-EmPGaJGilV7jOrSFVqYsVOhXyyMlC49BIp3HpgX4_nuQ/viewform?usp=pp_url&entry.1616933873=__F0__&entry.1462173813=__F1__&entry.1299804880=__F2__&entry.1228313284=__F3__&entry.1383059215=__F4__&entry.248497308=__F5__&entry.2124244374=__F6__&entry.1676408197=__F7__&entry.1890609048=__F8__&entry.1014108542=__F9__';
 function solvedTxt(){const sk=skipped().map(i=>S.on.indexOf(i)+1);return S.on.filter(i=>S.sol[i]).length+' de '+S.on.length+(sk.length?' · salteó: '+sk.join(', '):'')}
 function sendFields(){const left=Math.max(0,S.end-(S.finTime||Date.now())),sec=Math.round(left/1000);
