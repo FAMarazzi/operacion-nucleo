@@ -140,7 +140,7 @@ body.w3:not(.termopen) #hbar{display:flex;position:fixed;bottom:12px;left:12px;r
 .chip{background:rgba(6,17,16,.78);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px;color:var(--ink)}
 .chip.used{opacity:.45;text-decoration:line-through}
 .chip kbd{display:inline-block;background:var(--acc);color:#1a0d08;border-radius:5px;padding:0 6px;margin-right:6px;font:700 13px "JetBrains Mono",monospace}
-body.w3.cine:not(.termopen) #cineMsg{display:block;position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ok);color:#0a1b1d;font:700 20px "Chakra Petch",sans-serif;padding:10px 20px;border-radius:10px;z-index:3;animation:pulse 1.4s ease-in-out infinite}
+body.w3.cine.cinemsg:not(.termopen) #cineMsg{display:block;position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ok);color:#0a1b1d;font:700 20px "Chakra Petch",sans-serif;padding:10px 20px;border-radius:10px;z-index:3;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.65}}
 /* la pantalla "sale" del monitor y vuelve a él */
 body.w3 #term.zin{animation:termIn .45s cubic-bezier(.2,.8,.3,1)}
@@ -661,7 +661,7 @@ function makeDoor(z){const mesh=box(2.4,3,.16,M.door,0,1.5,z,2.4);
 
 function build(){
  if(G){scene.remove(G);G.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.userData.own){if(o.material.map)o.material.map.dispose();o.material.dispose()}})}
- G=new T.Group();scene.add(G);rooms=[];cols=[];
+ G=new T.Group();scene.add(G);rooms=[];cols=[];for(const p of parts){p.alive=false;p.s.visible=false}
  /* Entrada de la base */
  const LW=8,LH=4;
  box(LW,.2,8,M.floor,0,-.1,4);box(LW,.2,8,M.ceil,0,LH+.1,4);
@@ -709,7 +709,24 @@ function build(){
    vg.add(new T.Mesh(new T.IcosahedronGeometry(1.3,1),own(new T.MeshBasicMaterial({color:0xff3b2b,wireframe:true}))));
    vg.add(new T.Mesh(new T.SphereGeometry(.7,20,14),own(new T.MeshBasicMaterial({color:0xff6b4a}))));
    const ring=new T.Mesh(new T.TorusGeometry(2,.05,6,56),own(new T.MeshBasicMaterial({color:0xffb199})));ring.rotation.x=Math.PI/2;vg.add(ring);
-   G.add(vg);rm.virus=vg}
+   G.add(vg);rm.virus=vg;
+   /* lanzallamas montados en las dos columnas del fondo, apuntando al virus */
+   for(const s of[-1,1]){box(.9,.32,.32,M.metal,s*4.45,3,z1+3);box(.12,.4,.4,own(new T.MeshBasicMaterial({color:0xff7a1a})),s*3.98,3,z1+3)}
+   /* restos quemados: ocultos hasta que VIRUS-13 explota */
+   const cg=new T.IcosahedronGeometry(1,2),pa=cg.attributes.position;
+   for(let i=0;i<pa.count;i++){const x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i),n=.72+.38*Math.abs(Math.sin(x*7.1+y*5.3+z*3.7))+.14*Math.sin(x*13+z*11);pa.setXYZ(i,x*n,y*n,z*n)}
+   cg.computeVertexNormals();
+   const ch=new T.Mesh(cg,own(new T.MeshLambertMaterial({color:0x120d0b,flatShading:true})));ch.scale.set(1.25,.5,1.05);ch.position.set(0,.3,z1+3);ch.visible=false;G.add(ch);
+   const emb=own(new T.MeshBasicMaterial({color:0xff6a1a}));
+   for(let i=0;i<16;i++){const a=i*2.4,r=.2+((i*37)%10)/13,e=new T.Mesh(new T.BoxGeometry(.08,.12,.08),emb);e.position.set(Math.cos(a)*r,.75+((i*13)%5)/20,Math.sin(a)*r);ch.add(e)}
+   const scT=tex(128,128,(g,w,h)=>{const r=g.createRadialGradient(64,64,4,64,64,64);r.addColorStop(0,'rgba(0,0,0,.95)');r.addColorStop(.55,'rgba(14,8,4,.8)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h)},false);
+   const sc=new T.Mesh(new T.CircleGeometry(2.8,32),own(new T.MeshBasicMaterial({map:scT,transparent:true,depthWrite:false})));sc.rotation.x=-Math.PI/2;sc.position.set(0,.015,z1+3);sc.visible=false;G.add(sc);
+   const charCol={open:true};cols.push({x1:-1.2,x2:1.2,z1:z1+2,z2:z1+4,door:charCol});
+   Object.assign(rm,{char:ch,scorch:sc,emb,charCol,dead:false,boom:null,resSig:null,resOn:false});
+   /* pantalla de resultados en la pared del fondo */
+   rm.res=tex(1024,560,null,false);
+   box(6.4,3.5,.1,M.metal,0,2.35,z1+.08);
+   const rs=new T.Mesh(new T.PlaneGeometry(6.1,3.3),own(new T.MeshBasicMaterial({map:rm.res})));rs.position.set(0,2.35,z1+.14);G.add(rs)}
   rooms.push(rm);prev=rm;z0=z1;prevW=W;prevH=H});
  box(prevW+.6,prevH,.3,M.wall,0,prevH/2,z0-.15,2,true);
  syncRooms(true)}
@@ -721,21 +738,105 @@ const anyDlg=()=>['start','finishDlg','confirm','end'].some(id=>!$(id).hidden);
 function doorSfx(){tone(196,0,.18,'square',.05);tone(262,.1,.18,'square',.05);tone(392,.22,.35,'triangle',.06)}
 function syncRooms(init){for(const rm of rooms){const st=stOf(rm);if(st===rm.state)continue;const was=rm.state;rm.state=st;drawScreen(rm);
  if(rm.door){rm.door.lamp.color.set(STC[st]);if(init||was===''){rm.door.y=st==='lock'?1.5:4.6;rm.door.mesh.position.y=rm.door.y;rm.door.open=st!=='lock'}}
- if(!init&&was!==''&&st!=='lock'&&rm.door){if(termIsOpen())leaveTerm(rm,st);else doorSfx()}}}
+ if(!init&&was!==''&&st!=='lock'&&rm.door){if(termIsOpen())leaveTerm(rm,st);else doorSfx()}
+ if(rm.boss&&st==='ok'){if(init||was==='')killNow(rm);else if(termIsOpen()){$('end').hidden=true;leaveTerm(rm,'boss')}else rm.boom={t:0}}}}
+
+/* ---- partículas: fuego, humo y brasas ---- */
+const rnd=x=>(Math.random()*2-1)*x;
+const fireT=tex(64,64,(g,w,h)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.65)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,h)},false);
+const parts=[],MAXP={fire:220,smoke:90,ember:90};
+const PC={a:new T.Color('#fff4b8'),b:new T.Color('#ff8a2a'),c:new T.Color('#b8241a'),d:new T.Color('#2a1a14'),smoke:new T.Color('#2c2a28'),ember:new T.Color('#ffb347')};
+function spawnP(kind,o){let p=parts.find(q=>!q.alive&&q.kind===kind);
+ if(!p){if(parts.filter(q=>q.kind===kind).length>=MAXP[kind])return;
+  const m=new T.SpriteMaterial({map:fireT,transparent:true,depthWrite:false,blending:kind==='smoke'?T.NormalBlending:T.AdditiveBlending});
+  p={kind,s:new T.Sprite(m)};scene.add(p.s);parts.push(p)}
+ Object.assign(p,o,{alive:true,age:0});p.s.visible=true}
+function updParts(dt){for(const p of parts){if(!p.alive)continue;p.age+=dt;if(p.age>=p.life){p.alive=false;p.s.visible=false;continue}
+ const k=p.age/p.life,m=p.s.material;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+ if(p.kind==='smoke'){p.vy+=.25*dt;m.color.copy(PC.smoke);m.opacity=.55*(1-k)*Math.min(1,k*6)}
+ else if(p.kind==='ember'){p.vy-=5*dt;if(p.y<.05){p.y=.05;p.vy*=-.3;p.vx*=.5;p.vz*=.5}m.color.copy(PC.ember);m.opacity=1-k}
+ else{p.vy+=1.6*dt;const f=1-Math.min(1,dt*1.8);p.vx*=f;p.vz*=f;
+  if(k<.3)m.color.copy(PC.a).lerp(PC.b,k/.3);else if(k<.7)m.color.copy(PC.b).lerp(PC.c,(k-.3)/.4);else m.color.copy(PC.c).lerp(PC.d,(k-.7)/.3);m.opacity=1-k}
+ const sz=p.size*(1+p.grow*k);p.s.scale.set(sz,sz,1);p.s.position.set(p.x,p.y,p.z)}}
+function noise(dur,vol,freq){const a=ctx();if(!a||S.mute)return;const n=Math.floor(a.sampleRate*dur),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+ const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=freq;const g=a.createGain();
+ g.gain.setValueAtTime(vol,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+dur);s.connect(f).connect(g).connect(a.destination);s.start()}
+
+/* ---- muerte de VIRUS-13: lanzallamas, explosión y restos quemados humeando ---- */
+const ORANGE=new T.Color('#ff7a2a');
+function killNow(rm){rm.dead=true;rm.virus.visible=false;rm.char.visible=true;rm.char.position.y=.3;rm.scorch.visible=true;rm.scorch.material.opacity=1;rm.charCol.open=false;rm.boom={t:99};rm.light.color.set('#ff7a2a');rm.light.intensity=22}
+function smolder(rm,dt,k){const zc=rm.z1+3;rm.emb.color.setHSL(.06,1,.42+.14*Math.sin(t*9));
+ if(Math.random()<dt*14*k)spawnP('fire',{x:rnd(.7),y:.45,z:zc+rnd(.6),vx:rnd(.2),vy:.8+Math.random()*.6,vz:rnd(.2),life:.5+Math.random()*.4,size:.24,grow:1.2});
+ if(Math.random()<dt*5*k)spawnP('smoke',{x:rnd(.6),y:.7,z:zc+rnd(.5),vx:rnd(.2),vy:.5+Math.random()*.4,vz:rnd(.2),life:3+Math.random()*2,size:.5,grow:3});
+ if(Math.random()<dt*2*k)spawnP('ember',{x:rnd(.5),y:.5,z:zc+rnd(.5),vx:rnd(.8),vy:1.5+Math.random(),vz:rnd(.8),life:1.2,size:.08,grow:0})}
+function updBoss(rm,dt){const v=rm.virus,b=rm.boom,zc=rm.z1+3;
+ if(!rm.dead){v.rotation.y+=dt*(.8+(b?b.t*3:0));v.children[0].rotation.x+=dt*.6;
+  if(!b){v.position.set(0,3+Math.sin(t*1.5)*.25,zc);v.scale.setScalar(1+Math.sin(t*4)*.04);rm.light.color.set('#ff3b2b');rm.light.intensity=40}}
+ if(!b)return;
+ if(b.t>=99){smolder(rm,dt,.45);return}
+ b.t+=dt;
+ if(b.t<2.2){/* los lanzallamas lo queman */
+  if(!b.f){b.f=1;noise(2.3,.22,1600)}
+  for(const s of[-1,1])for(let i=0;i<3;i++)spawnP('fire',{x:s*3.95,y:3+rnd(.08),z:zc+rnd(.08),vx:-s*(8+Math.random()*3),vy:rnd(.8),vz:rnd(.8),life:.35+Math.random()*.2,size:.35,grow:3});
+  const k=b.t/2.2;v.position.set(rnd(.12*k),3+rnd(.12*k),zc);
+  v.children[0].material.color.setRGB(1,.23+.35*k,.17*(1-k));v.children[1].material.color.setRGB(1-.6*k,.42-.3*k,.29-.25*k);
+  rm.light.color.set('#ff7a1a');rm.light.intensity=40+Math.random()*35;if(cine&&cine.boss)cine.shake=.012*k}
+ else if(!b.x){/* explota */
+  b.x=1;rm.dead=true;v.visible=false;
+  for(let i=0;i<90;i++){const a=Math.random()*6.28,e=Math.random()*2-1,sp=3+Math.random()*5,c=Math.sqrt(1-e*e);spawnP('fire',{x:0,y:3,z:zc,vx:Math.cos(a)*c*sp,vy:e*sp,vz:Math.sin(a)*c*sp,life:.6+Math.random()*.6,size:.6,grow:2.5})}
+  for(let i=0;i<45;i++)spawnP('ember',{x:0,y:3,z:zc,vx:rnd(6),vy:2+Math.random()*5,vz:rnd(6),life:1.5+Math.random()*1.5,size:.12,grow:0});
+  for(let i=0;i<30;i++)spawnP('smoke',{x:rnd(.8),y:3+rnd(.5),z:zc+rnd(.8),vx:rnd(1.2),vy:.4+Math.random(),vz:rnd(1.2),life:3+Math.random()*2,size:1,grow:2.5});
+  noise(1.8,.7,450);tone(55,0,.9,'sine',.35);tone(41,.1,1.1,'sine',.3);
+  rm.light.intensity=280;rm.light.color.set('#ffb060');
+  rm.char.visible=true;rm.char.position.y=3;b.vy=0;rm.scorch.visible=true;rm.scorch.material.opacity=0;
+  if(cine&&cine.boss){cine.shake=.09;cine.pitch=-.24}}
+ else{/* el resto negro cae al piso y queda humeando */
+  const c=rm.char;
+  if(c.position.y>.3){b.vy-=14*dt;c.position.y=Math.max(.3,c.position.y+b.vy*dt);c.rotation.x+=dt*2;c.rotation.z+=dt*1.3;
+   if(c.position.y===.3){for(let i=0;i<22;i++)spawnP('ember',{x:rnd(.8),y:.4,z:zc+rnd(.8),vx:rnd(3),vy:1+Math.random()*2,vz:rnd(3),life:1+Math.random(),size:.1,grow:0});tone(70,0,.3,'sine',.3);rm.charCol.open=false}}
+  rm.scorch.material.opacity=Math.min(1,rm.scorch.material.opacity+dt*1.5);
+  rm.light.intensity+=(22-rm.light.intensity)*Math.min(1,dt*2);rm.light.color.lerp(ORANGE,Math.min(1,dt));
+  smolder(rm,dt,b.t<7?1:.6);
+  if(b.t>3.6&&!b.r){b.r=1;tone(880,0,.08,'square',.04);tone(1320,.1,.08,'square',.04)}
+  if(cine&&cine.boss&&b.t>5.4)cine.pitch=-.02;
+  if(b.t>12)b.t=99}}
+
+/* ---- pantalla de resultados ---- */
+const RES={res:true};
+function drawResults(rm,boot,done){const g=rm.res.g,w=1024,h=560,sent=!!S.sent&&S.sent===S.gid,col=!done?'#3c5a58':sent?'#7fe0b0':'#ff6b4a';
+ g.fillStyle='#03100e';g.fillRect(0,0,w,h);g.fillStyle='rgba(127,224,176,.05)';for(let y=0;y<h;y+=4)g.fillRect(0,y,w,1);
+ g.strokeStyle=boot?'#7fe0b0':col;g.lineWidth=10;g.strokeRect(5,5,w-10,h-10);
+ if(boot){g.fillStyle='#7fe0b0';g.font='600 40px '+FONT_M;g.fillText('> generando informe…',48,110);g.fillText('> VIRUS-13: eliminado',48,170);rm.res.needsUpdate=true;return}
+ if(!done){g.fillStyle='#4a6c69';g.font='700 70px '+FONT_T;g.fillText('RESULTADOS',48,130);g.font='600 34px '+FONT_B;g.fillText('Se desbloquean al derrotar a VIRUS-13',48,200);rm.res.needsUpdate=true;return}
+ g.fillStyle='#a9c4c0';g.font='600 26px '+FONT_M;g.fillText('> LICENCIA DE PROGRAMADOR PYTHON',48,62);
+ g.fillStyle='#e8f2ef';g.font='700 58px '+FONT_T;g.fillText(String(S.team).slice(0,30),48,130);
+ g.fillStyle='#a9c4c0';g.font='26px '+FONT_B;g.fillText('Nota',48,190);g.fillStyle='#7fe0b0';g.font='700 150px '+FONT_T;g.fillText(notaTxt(),48,320);
+ [['Rango · XP',rank(S.xp)+' · '+S.xp+' XP'],['Salas superadas',solvedTxt()],['Tiempo que sobró',fmt(Math.max(0,S.end-(S.finTime||Date.now())))]]
+  .forEach(([a,b],i)=>{g.fillStyle='#a9c4c0';g.font='24px '+FONT_B;g.fillText(a,430,190+i*80);g.fillStyle='#e8f2ef';g.font='700 34px '+FONT_T;g.fillText(String(b).slice(0,32),430,226+i*80)});
+ g.fillStyle=col;g.font='700 40px '+FONT_T;g.fillText(sent?'✔ RESULTADO ENVIADO AL PROFE':'⚠ FALTA ENVIAR EL RESULTADO',48,440);
+ g.fillStyle='#e8f2ef';g.font='600 28px '+FONT_M;g.fillText('[E] enviar al profe · copiar código',48,505);
+ rm.res.needsUpdate=true}
+function updResults(){const rm=rooms.find(r=>r.boss&&r.res);if(!rm)return;const b=rm.boom;
+ const boot=!!(S.fin&&b&&b.t>3.6&&b.t<4.8),done=(S.fin&&rm.dead&&(!b||b.t>=4.8))||(S.over&&!S.fin);rm.resOn=done;
+ const sg=[boot,done,S.sent===S.gid,S.xp,S.team,S.finTime].join('|');if(sg!==rm.resSig){rm.resSig=sg;drawResults(rm,boot,done)}}
+function useNear(){if(near===RES)showLicense();else openTerm(near)}
+$('end').addEventListener('click',e=>{if(!W3.on||termIsOpen())return;if(e.target.id==='closeLic'||e.target.id==='end')setTimeout(()=>{if($('end').hidden&&!anyDlg())lock()},0)});
 
 /* Al resolver (o saltear) desde la terminal: cartel, la pantalla se achica hacia el monitor
  * y la cámara queda frente a la terminal, girando hacia la puerta mientras se abre. */
 let leaving=false,cine=null;
 function leaveTerm(rm,st){if(leaving)return;leaving=true;
- const own_=rooms.find(r=>r.ri===(jump!=null?jump:termRoom));if(own_&&own_.door&&stOf(own_)!=='lock'){rm=own_;st=stOf(own_)}
+ if(st!=='boss'){const own_=rooms.find(r=>r.ri===(jump!=null?jump:termRoom));if(own_&&own_.door&&stOf(own_)!=='lock'){rm=own_;st=stOf(own_)}}
  const g=$('granted');g.className='on'+(st==='skip'?' skip':'');
- g.firstElementChild.innerHTML=st==='ok'?'ACCESO CONCEDIDO ✓<small>La puerta se está abriendo</small>':'SALA SALTEADA »<small>La puerta queda abierta. Podés volver cuando quieras.</small>';
+ g.firstElementChild.innerHTML=st==='boss'?'VIRUS-13 DERROTADO ✓<small>Activando los lanzallamas del núcleo…</small>':st==='ok'?'ACCESO CONCEDIDO ✓<small>La puerta se está abriendo</small>':'SALA SALTEADA »<small>La puerta queda abierta. Podés volver cuando quieras.</small>';
  setTimeout(()=>{$('term').classList.add('zout');
   setTimeout(()=>{g.className='';$('term').classList.remove('zout');leaving=false;
    if(termIsOpen())closeTerm(false,'',rm)},560)},1300)}
-function startCine(rm){place(rm);const dx=0-P.x,dz=rm.z1-P.z;
- cine={yaw:Math.atan2(-dx,-dz),pitch:.02,t:0};document.body.classList.add('cine');doorSfx()}
-function endCine(){if(!cine)return;cine=null;document.body.classList.remove('cine');ctx();lock()}
+function startCine(rm){place(rm);
+ if(rm.boss){P.pitch=.06;cine={yaw:0,pitch:.06,t:0,msgAt:8,boss:true,shake:0};rm.boom={t:0};document.body.classList.add('cine');return}
+ const dx=0-P.x,dz=rm.z1-P.z;
+ cine={yaw:Math.atan2(-dx,-dz),pitch:.02,t:0,msgAt:1.2,shake:0};document.body.classList.add('cine');doorSfx()}
+function endCine(){if(!cine)return;cine=null;document.body.classList.remove('cine','cinemsg');ctx();lock()}
 
 function place(rm){P.x=rm.term.x;P.z=rm.term.z+1.8;P.yaw=0;P.pitch=-.12}
 function spawn(){const fresh0=!Object.keys(S.sol).length&&!Object.keys(S.skip||{}).length;
@@ -754,7 +855,7 @@ document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElemen
 document.addEventListener('pointerlockerror',lockFail);
 
 function openTerm(rm){if(!rm||leaving)return;termRoom=rm.ri;jump=null;S.cur=rm.ri;save();
- cine=null;document.body.classList.remove('cine');$('pause').hidden=true;
+ cine=null;document.body.classList.remove('cine','cinemsg');$('pause').hidden=true;
  const tm=$('term');tm.classList.remove('zin');void tm.offsetWidth;tm.classList.add('zin');
  document.body.classList.add('termopen');if(document.pointerLockElement)document.exitPointerLock();
  $('termWhere').textContent='Hackeando la terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name;
@@ -777,12 +878,12 @@ const MOVE=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','Arrow
 addEventListener('keydown',e=>{
  if(termIsOpen()){if(e.key==='Escape'&&!anyDlg()){e.preventDefault();closeTerm(false)}return}
  if(anyDlg()||e.target.tagName==='INPUT')return;
- if(cine){if(!e.repeat&&e.key!=='Escape')endCine();else{cine=null;document.body.classList.remove('cine')}return}
+ if(cine){if(!e.repeat&&e.key!=='Escape')endCine();else{cine=null;document.body.classList.remove('cine','cinemsg')}return}
  if(e.code==='KeyM'&&!e.repeat){S.mute=!S.mute;save();renderStats();hud();return}
  if(e.key==='Escape'&&drag&&!paused){setPaused(true,'');return}
  if(paused)return;
  if(MOVE.includes(e.code)){K[e.code]=true;e.preventDefault()}
- if(e.code==='KeyE'&&near){e.preventDefault();openTerm(near)}});
+ if(e.code==='KeyE'&&near){e.preventDefault();useNear()}});
 addEventListener('keyup',e=>{K[e.code]=false});
 addEventListener('blur',()=>{for(const k in K)K[k]=false});
 const look=(dx,dy)=>{P.yaw-=dx*.0022;P.pitch=Math.max(-1.35,Math.min(1.35,P.pitch-dy*.0022))};
@@ -790,7 +891,7 @@ let dragging=false,downAt=null;
 $('world').addEventListener('mousedown',e=>{if(paused)return;downAt=[e.clientX,e.clientY];if(drag)dragging=true});
 addEventListener('mouseup',e=>{dragging=false;if(!downAt||paused||termIsOpen())return;
  const moved=Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1]);downAt=null;
- if(document.pointerLockElement||moved<6){if(near)openTerm(near);else if(!document.pointerLockElement&&!drag)lock()}});
+ if(document.pointerLockElement||moved<6){if(near)useNear();else if(!document.pointerLockElement&&!drag)lock()}});
 addEventListener('mousemove',e=>{if(termIsOpen()||paused)return;if(document.pointerLockElement)look(e.movementX,e.movementY);else if(dragging)look(e.movementX,e.movementY)});
 
 function blocked(x,z){const r=.35;for(const c of cols){if(c.door&&c.door.open)continue;if(x>c.x1-r&&x<c.x2+r&&z>c.z1-r&&z<c.z2+r)return true}return false}
@@ -806,12 +907,15 @@ function move(dt,on){let f=0,s=0;
 function findNear(){near=null;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
  for(const rm of rooms){if(!reachable(rm))continue;const dx=rm.term.x-P.x,dz=rm.term.z+.35-P.z,d=Math.hypot(dx,dz);
   if(d<2.4&&(d<1.1||(dx*fx+dz*fz)/d>.35)){near=rm;break}}
- const p=$('prompt'),txt=near?'<kbd>E</kbd>Hackear terminal · '+esc(near.boss?'Jefe final':'Sala '+(near.k+1))+': '+esc(ROOMS[near.ri].name):'';
+ const br=rooms.find(r=>r.boss&&r.res);
+ if(!near&&br&&br.resOn&&reachable(br)){const dx=-P.x,dz=br.z1+.3-P.z,d=Math.hypot(dx,dz);if(d<5.2&&(dx*fx+dz*fz)/d>.6)near=RES}
+ const p=$('prompt'),txt=near===RES?'<kbd>E</kbd>Ver resultados · enviar al profe y copiar código':near?'<kbd>E</kbd>Hackear terminal · '+esc(near.boss?'Jefe final':'Sala '+(near.k+1))+': '+esc(ROOMS[near.ri].name):'';
  if(p.innerHTML!==txt)p.innerHTML=txt}
 function hud(){$('hName').textContent=S.team||'—';$('hXp').textContent=S.xp;$('hTime').textContent=$('timer').textContent;$('hTime').classList.toggle('low',$('timer').classList.contains('low'));
  const here=rooms.find(r=>P.z<=r.z0&&P.z>r.z1);$('hWhere').textContent=here?(here.boss?'Jefe final':'Sala '+(here.k+1))+' · '+ROOMS[here.ri].name:'Entrada de la base';
  const nx=rooms.find(r=>r.ri===nextOpen());
- $('hGoal').textContent=S.fin?'VIRUS-13 eliminado · entregá desde cualquier terminal':S.over?'Partida entregada':nx&&nx.state==='lock'?'Objetivo: '+(nx.boss?'derrotar a VIRUS-13':'terminal de la sala '+(nx.k+1)):'';
+ const sent=!!S.sent&&S.sent===S.gid;
+ $('hGoal').textContent=S.fin?(sent?'Resultado enviado ✔ · ¡Misión cumplida!':'VIRUS-13 eliminado · enviá tu resultado en la pantalla del fondo'):S.over?(sent?'Resultado enviado ✔':'Partida entregada · enviá tu resultado desde una terminal'):nx&&nx.state==='lock'?'Objetivo: '+(nx.boss?'derrotar a VIRUS-13':'terminal de la sala '+(nx.k+1)):'';
  const h=rooms.map(r=>`<i class="${r.state==='ok'?'done':r.state==='skip'?'skip':''}${here===r?' here':''}${r.boss?' boss':''}">${r.state==='ok'?'✓':r.boss?'☠':r.state==='skip'?'»':r.k+1}</i>`).join('');
  if($('hMap').innerHTML!==h)$('hMap').innerHTML=h;
  const hints=Object.values(S.hints).reduce((a,b)=>a+b,0);
@@ -828,13 +932,15 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDel
  const dlg=anyDlg();if(dlg&&document.pointerLockElement)document.exitPointerLock();
  $('pause').hidden=!(paused&&!dlg&&!cine);
  if(cine){cine.t+=dt;if(cine.t>.5){const a=Math.min(1,dt*2.2);P.yaw+=(cine.yaw-P.yaw)*a;P.pitch+=(cine.pitch-P.pitch)*a}}
+ document.body.classList.toggle('cinemsg',!!cine&&cine.t>cine.msgAt);
  move(dt,!paused&&!dlg);
+ if(cine&&cine.shake>.001){cam.position.x+=rnd(cine.shake);cam.position.y+=rnd(cine.shake);cine.shake*=Math.pow(.02,dt)}
  for(const rm of rooms){
   if(rm.door){const d=rm.door,tg=rm.state!=='lock'?4.6:1.5;d.y+=(tg-d.y)*Math.min(1,dt*2.2);d.mesh.position.y=d.y;d.open=d.y>2.7}
-  if(rm.virus){const v=rm.virus;v.rotation.y+=dt*.8;v.children[0].rotation.x+=dt*.6;v.position.y=3+Math.sin(t*1.5)*.25;
-   const tg=S.fin?.001:1+Math.sin(t*4)*.04;v.scale.setScalar(v.scale.x+(tg-v.scale.x)*Math.min(1,dt*2));v.visible=v.scale.x>.01;rm.light.color.set(S.fin?'#7fe0b0':'#ff3b2b')}}
+  if(rm.boss&&rm.virus)updBoss(rm,dt)}
+ updParts(dt);
  findNear();
- if((hudT-=dt)<=0){hudT=.25;hud()}
+ if((hudT-=dt)<=0){hudT=.25;hud();updResults()}
  R.render(scene,cam)}
 if(/[?&]test\b/.test(location.search))window.N13={P,rooms:()=>rooms,openTerm,closeTerm,place,K};
 frame()}
