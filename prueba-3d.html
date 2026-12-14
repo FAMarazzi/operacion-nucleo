@@ -134,12 +134,32 @@ body.w3:not(.termopen):not(.paused) #cross{display:block;position:fixed;left:50%
 body.w3:not(.termopen):not(.paused) #prompt:not(:empty){display:block;position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(6,17,16,.85);border:2px solid var(--acc);border-radius:10px;padding:10px 18px;font:700 20px "Chakra Petch",sans-serif;z-index:2;pointer-events:none;text-align:center}
 #prompt kbd{display:inline-block;background:var(--acc);color:#1a0d08;border-radius:6px;padding:0 9px;margin-right:6px}
 #pauseMsg:empty{display:none}
+#hbar,#cineMsg,#granted{display:none}
+body.w3:not(.termopen) #hbar{display:flex;position:fixed;bottom:12px;left:12px;right:12px;gap:6px;flex-wrap:wrap;justify-content:center;z-index:2;pointer-events:none}
+.chip{background:rgba(6,17,16,.78);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px;color:var(--ink)}
+.chip.used{opacity:.45;text-decoration:line-through}
+.chip kbd{display:inline-block;background:var(--acc);color:#1a0d08;border-radius:5px;padding:0 6px;margin-right:6px;font:700 13px "JetBrains Mono",monospace}
+body.w3.cine:not(.termopen) #cineMsg{display:block;position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ok);color:#0a1b1d;font:700 20px "Chakra Petch",sans-serif;padding:10px 20px;border-radius:10px;z-index:3;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.65}}
+/* la pantalla "sale" del monitor y vuelve a él */
+body.w3 #term.zin{animation:termIn .45s cubic-bezier(.2,.8,.3,1)}
+body.w3 #term.zout{animation:termOut .55s ease-in forwards}
+@keyframes termIn{from{transform:scale(.08);opacity:0;filter:brightness(2.5)}60%{opacity:1}to{transform:none;opacity:1;filter:none}}
+@keyframes termOut{30%{transform:scaleY(.02);filter:brightness(3)}to{transform:scale(.02,.01);opacity:0;filter:brightness(3)}}
+body.w3 #granted.on{display:grid;position:fixed;inset:0;z-index:9;place-items:center;background:rgba(4,16,15,.7);pointer-events:none}
+#granted div{font:700 clamp(34px,6vw,70px) "Chakra Petch",sans-serif;color:var(--ok);border:5px solid currentColor;padding:16px 34px;border-radius:14px;background:rgba(4,16,15,.9);text-align:center;animation:stamp .35s cubic-bezier(.2,1.4,.4,1)}
+#granted div small{display:block;font:600 20px "IBM Plex Sans",sans-serif;color:var(--ink);margin-top:6px}
+#granted.skip div{color:#ffc861}
+@keyframes stamp{from{transform:scale(1.8);opacity:0}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
 <canvas id="world" aria-label="Base de Operación Núcleo en 3D"></canvas>
 <div id="hud" aria-hidden="true"><div class="hbox"><small>Alumno</small><b id="hName">—</b></div><div class="hbox"><small>XP</small><b id="hXp">0</b></div><div class="hbox"><small>Tiempo</small><b id="hTime" class="mono">--:--</b></div><div class="hbox hmid"><small id="hWhere"></small><div id="hMap"></div><small id="hGoal"></small></div></div>
 <div id="cross"></div><div id="prompt" role="status"></div>
+<div id="hbar" aria-hidden="true"></div>
+<div id="cineMsg" role="status">Hacé clic o tocá una tecla para seguir caminando</div>
+<div id="granted" role="status"><div></div></div>
 <div id="term">
 <div id="termbar"><button id="backWalk" type="button">← Volver a la base <small>(Esc)</small></button><span id="termWhere"></span></div>
 <header>
@@ -196,7 +216,7 @@ body.w3:not(.termopen):not(.paused) #prompt:not(:empty){display:block;position:f
       <li><b>W A S D</b> o flechas: caminar · <b>Shift</b>: correr</li>
       <li><b>Mouse</b>: mirar. Si no se mueve, mantené apretado el clic y arrastrá.</li>
       <li><b>E</b> o clic: usar la terminal · <b>Esc</b>: pausa, o volver de la terminal</li>
-      <li>En <b>Panel del examen</b> están las pistas, los comodines, el mapa y el botón para entregar.</li>
+      <li><b>P</b>: Panel del examen (pistas, comodines, mapa y el botón para entregar) · <b>M</b>: sonido</li>
     </ul>
     <div class="row"><button class="main" id="goWalk">Seguir caminando</button><button id="goPanel">Panel del examen</button></div>
   </div>
@@ -586,7 +606,7 @@ R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
 const BG=0x07151a,scene=new T.Scene();scene.background=new T.Color(BG);scene.fog=new T.Fog(BG,14,46);
 const cam=new T.PerspectiveCamera(70,1,.05,160);cam.rotation.order='YXZ';scene.add(cam);
 scene.add(new T.HemisphereLight(0xd6f5ef,0x1a3533,1.3));
-const headLamp=new T.PointLight(0xfff1dc,6,9,1.6);cam.add(headLamp);
+const headLamp=new T.PointLight(0xfff1dc,2.5,7,1.8);cam.add(headLamp);
 const resize=()=>{R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};
 addEventListener('resize',resize);resize();
 
@@ -651,7 +671,7 @@ function build(){
   -LW/2+.02,2.1,4.2,Math.PI/2);
  sign(4.2,2.6,220,(g,w,h)=>{panelBg(g,w,h,'#7fe0b0');g.fillStyle='#7fe0b0';g.font='700 56px '+FONT_T;g.fillText('CONTROLES',40,90);
   g.font='600 32px '+FONT_B;g.fillStyle='#e8f2ef';
-  ['W A S D / flechas: caminar','Shift: correr','Mouse: mirar (o arrastrar con clic)','E o clic: usar terminal','Esc: pausa / volver de la terminal'].forEach((l,i)=>g.fillText(l,40,150+i*50));
+  ['W A S D / flechas: caminar','Shift: correr','Mouse: mirar (o arrastrar con clic)','E o clic: usar terminal · P: panel','Esc: pausa / volver de la terminal'].forEach((l,i)=>g.fillText(l,40,150+i*50));
   g.fillStyle='#a9c4c0';g.font='26px '+FONT_B;g.fillText('Creado por Prof. Federico Marazzi',40,h-30)},
   LW/2-.02,2.1,4.2,-Math.PI/2);
  /* Salas, una detrás de otra hacia adelante */
@@ -699,8 +719,20 @@ const anyDlg=()=>['start','finishDlg','confirm','end'].some(id=>!$(id).hidden);
 function doorSfx(){tone(196,0,.18,'square',.05);tone(262,.1,.18,'square',.05);tone(392,.22,.35,'triangle',.06)}
 function syncRooms(init){for(const rm of rooms){const st=stOf(rm);if(st===rm.state)continue;const was=rm.state;rm.state=st;drawScreen(rm);
  if(rm.door){rm.door.lamp.color.set(STC[st]);if(init||was===''){rm.door.y=st==='lock'?1.5:4.6;rm.door.mesh.position.y=rm.door.y;rm.door.open=st!=='lock'}}
- if(!init&&was!==''&&st!=='lock'&&rm.door){doorSfx();
-  if(termIsOpen()){if(jump!=null)jump=rm.ri;setTimeout(()=>closeTerm(false,st==='ok'?'¡Puerta abierta! Pasá a la sala siguiente.':'Sala salteada: la puerta quedó abierta. Podés volver cuando quieras.'),1500)}}}}
+ if(!init&&was!==''&&st!=='lock'&&rm.door){if(termIsOpen())leaveTerm(rm,st);else doorSfx()}}}
+
+/* Al resolver (o saltear) desde la terminal: cartel, la pantalla se achica hacia el monitor
+ * y la cámara queda frente a la terminal, girando hacia la puerta mientras se abre. */
+let leaving=false,cine=null;
+function leaveTerm(rm,st){if(leaving)return;leaving=true;
+ const g=$('granted');g.className='on'+(st==='skip'?' skip':'');
+ g.firstElementChild.innerHTML=st==='ok'?'ACCESO CONCEDIDO ✓<small>La puerta se está abriendo</small>':'SALA SALTEADA »<small>La puerta queda abierta. Podés volver cuando quieras.</small>';
+ setTimeout(()=>{$('term').classList.add('zout');
+  setTimeout(()=>{g.className='';$('term').classList.remove('zout');leaving=false;
+   if(termIsOpen())closeTerm(false,'',rm)},560)},1300)}
+function startCine(rm){place(rm);const dx=0-P.x,dz=rm.z1-P.z;
+ cine={yaw:Math.atan2(-dx,-dz),pitch:.02,t:0};document.body.classList.add('cine');doorSfx()}
+function endCine(){if(!cine)return;cine=null;document.body.classList.remove('cine');ctx();lock()}
 
 function place(rm){P.x=rm.term.x;P.z=rm.term.z+1.8;P.yaw=0;P.pitch=-.12}
 function spawn(){const fresh0=!Object.keys(S.sol).length&&!Object.keys(S.skip||{}).length;
@@ -712,18 +744,23 @@ function lock(){setPaused(false);if(drag)return;try{const p=$('world').requestPo
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!termIsOpen())setPaused(true,'')});
 document.addEventListener('pointerlockerror',()=>{drag=true});
 
-function openTerm(rm){if(!rm)return;termRoom=rm.ri;jump=null;S.cur=rm.ri;save();
+function openTerm(rm){if(!rm||leaving)return;termRoom=rm.ri;jump=null;S.cur=rm.ri;save();
+ cine=null;document.body.classList.remove('cine');$('pause').hidden=true;
+ const tm=$('term');tm.classList.remove('zin');void tm.offsetWidth;tm.classList.add('zin');
  document.body.classList.add('termopen');if(document.pointerLockElement)document.exitPointerLock();
  $('termWhere').textContent='Terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name;
  renderAll();$('term').scrollTop=0;if((S.fin&&ROOMS[S.cur].boss)||S.over)showLicense();
  setTimeout(()=>{const e=$('ed');if(e&&!S.over&&!S.fin&&!anyDlg())e.focus({preventScroll:true})},60)}
-function closeTerm(gesture,msg){if(!termIsOpen())return;document.body.classList.remove('termopen');
+function closeTerm(gesture,msg,cineRoom){if(!termIsOpen()||(leaving&&!cineRoom))return;document.body.classList.remove('termopen');
  if(jump!=null&&jump!==termRoom){const rm=rooms.find(r=>r.ri===jump);if(rm&&reachable(rm))place(rm)}
  jump=null;termRoom=-1;for(const k in K)K[k]=false;
- if(gesture)lock();else setPaused(true,msg||'')}
+ if(cineRoom){setPaused(true,'');startCine(cineRoom)}
+ else if(gesture)lock();else setPaused(true,msg||'')}
+const panelRoom=()=>rooms.find(r=>r.ri===S.cur&&reachable(r))||rooms.find(r=>r.ri===nextOpen());
 $('backWalk').onclick=()=>closeTerm(true);
 $('goWalk').onclick=()=>{$('pauseMsg').textContent='';ctx();lock()};
-$('goPanel').onclick=()=>openTerm(rooms.find(r=>r.ri===S.cur&&reachable(r))||rooms.find(r=>r.ri===nextOpen()));
+$('goPanel').onclick=()=>openTerm(panelRoom());
+$('world').addEventListener('click',()=>{if(cine&&!termIsOpen()&&!anyDlg())endCine()});
 $('map').addEventListener('click',e=>{const b=e.target.closest('.node');if(b&&!b.disabled)jump=+b.dataset.i;
  const rm=rooms.find(r=>r.ri===S.cur);if(rm)$('termWhere').textContent='Terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name});
 
@@ -732,6 +769,9 @@ const MOVE=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','Arrow
 addEventListener('keydown',e=>{
  if(termIsOpen()){if(e.key==='Escape'&&!anyDlg()){e.preventDefault();closeTerm(false)}return}
  if(anyDlg()||e.target.tagName==='INPUT')return;
+ if(cine){if(!e.repeat&&e.key!=='Escape')endCine();else{cine=null;document.body.classList.remove('cine')}return}
+ if(e.code==='KeyP'&&!e.repeat){e.preventDefault();openTerm(panelRoom());return}
+ if(e.code==='KeyM'&&!e.repeat){S.mute=!S.mute;save();renderStats();hud();return}
  if(e.key==='Escape'&&drag&&!paused){setPaused(true,'');return}
  if(paused)return;
  if(MOVE.includes(e.code)){K[e.code]=true;e.preventDefault()}
@@ -766,7 +806,12 @@ function hud(){$('hName').textContent=S.team||'—';$('hXp').textContent=S.xp;$(
  const nx=rooms.find(r=>r.ri===nextOpen());
  $('hGoal').textContent=S.fin?'VIRUS-13 eliminado · entregá desde el Panel del examen (Esc)':S.over?'Partida entregada':nx&&nx.state==='lock'?'Objetivo: '+(nx.boss?'derrotar a VIRUS-13':'terminal de la sala '+(nx.k+1)):'';
  const h=rooms.map(r=>`<i class="${r.state==='ok'?'done':r.state==='skip'?'skip':''}${here===r?' here':''}${r.boss?' boss':''}">${r.state==='ok'?'✓':r.boss?'☠':r.state==='skip'?'»':r.k+1}</i>`).join('');
- if($('hMap').innerHTML!==h)$('hMap').innerHTML=h}
+ if($('hMap').innerHTML!==h)$('hMap').innerHTML=h;
+ const hints=Object.values(S.hints).reduce((a,b)=>a+b,0);
+ const b=`<span class="chip"><kbd>E</kbd>Usar terminal</span><span class="chip"><kbd>P</kbd>Panel: pistas, mapa y entregar</span>`+
+  `<span class="chip"><kbd>M</kbd>Sonido ${S.mute?'apagado':'activado'}</span><span class="chip">Pistas usadas: ${hints}</span>`+
+  TOKENS.map(t=>`<span class="chip${S.tok[t.k]?' used':''}">${S.tok[t.k]?'✗':'★'} ${t.t}</span>`).join('');
+ if($('hbar').innerHTML!==b)$('hbar').innerHTML=b}
 
 const clock=new T.Clock();
 function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDelta());t+=dt;
@@ -774,7 +819,8 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDel
  syncRooms(false);
  if(termIsOpen())return;
  const dlg=anyDlg();if(dlg&&document.pointerLockElement)document.exitPointerLock();
- $('pause').hidden=!(paused&&!dlg);
+ $('pause').hidden=!(paused&&!dlg&&!cine);
+ if(cine){cine.t+=dt;if(cine.t>.5){const a=Math.min(1,dt*2.2);P.yaw+=(cine.yaw-P.yaw)*a;P.pitch+=(cine.pitch-P.pitch)*a}}
  move(dt,!paused&&!dlg);
  for(const rm of rooms){
   if(rm.door){const d=rm.door,tg=rm.state!=='lock'?4.6:1.5;d.y+=(tg-d.y)*Math.min(1,dt*2.2);d.mesh.position.y=d.y;d.open=d.y>2.7}
@@ -783,6 +829,7 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(.05,clock.getDel
  findNear();
  if((hudT-=dt)<=0){hudT=.25;hud()}
  R.render(scene,cam)}
+if(/[?&]test\b/.test(location.search))window.N13={P,rooms:()=>rooms,openTerm,closeTerm,place,K};
 frame()}
 }
 </script>
