@@ -134,7 +134,8 @@ body.w3:not(.termopen):not(.paused) #cross{display:block;position:fixed;left:50%
 body.w3:not(.termopen):not(.paused) #prompt:not(:empty){display:block;position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(6,17,16,.85);border:2px solid var(--acc);border-radius:10px;padding:10px 18px;font:700 20px "Chakra Petch",sans-serif;z-index:2;pointer-events:none;text-align:center}
 #prompt kbd{display:inline-block;background:var(--acc);color:#1a0d08;border-radius:6px;padding:0 9px;margin-right:6px}
 #pauseMsg:empty{display:none}
-#hbar,#cineMsg,#granted{display:none}
+#hbar,#cineMsg,#granted,#clickMsg{display:none}
+body.w3.needclick:not(.termopen):not(.paused):not(.cine) #clickMsg{display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--acc);color:#1a0d08;font:700 22px "Chakra Petch",sans-serif;padding:14px 24px;border-radius:12px;z-index:3;pointer-events:none;animation:pulse 1.4s ease-in-out infinite}
 body.w3:not(.termopen) #hbar{display:flex;position:fixed;bottom:12px;left:12px;right:12px;gap:6px;flex-wrap:wrap;justify-content:center;z-index:2;pointer-events:none}
 .chip{background:rgba(6,17,16,.78);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px;color:var(--ink)}
 .chip.used{opacity:.45;text-decoration:line-through}
@@ -158,6 +159,7 @@ body.w3 #granted.on{display:grid;position:fixed;inset:0;z-index:9;place-items:ce
 <div id="hud" aria-hidden="true"><div class="hbox"><small>Alumno</small><b id="hName">—</b></div><div class="hbox"><small>XP</small><b id="hXp">0</b></div><div class="hbox"><small>Tiempo</small><b id="hTime" class="mono">--:--</b></div><div class="hbox hmid"><small id="hWhere"></small><div id="hMap"></div><small id="hGoal"></small></div></div>
 <div id="cross"></div><div id="prompt" role="status"></div>
 <div id="hbar" aria-hidden="true"></div>
+<div id="clickMsg" role="status">Hacé clic en la pantalla para mirar con el mouse</div>
 <div id="cineMsg" role="status">Hacé clic o tocá una tecla para seguir caminando</div>
 <div id="granted" role="status"><div></div></div>
 <div id="term">
@@ -211,11 +213,11 @@ body.w3 #granted.on{display:grid;position:fixed;inset:0;z-index:9;place-items:ce
   <div class="dlg">
     <h2>Operación Núcleo</h2>
     <p id="pauseMsg" style="color:var(--ok);font-weight:600"></p>
-    <p>Recorré la base. En cada sala hay una <b>terminal</b>: acercate, mirala y tocá <b>E</b> (o hacé clic) para abrirla. Si tu programa está bien, la puerta se abre y pasás a la sala siguiente.</p>
+    <p><b>Tu misión:</b> cada puerta de la base está bloqueada por una <b>terminal de seguridad</b>. Acercate, mirala y tocá <b>E</b> para hackearla: resolvé su programa en Python y vas a obtener el código que abre la puerta. Así avanzás sala por sala hasta llegar a VIRUS-13.</p>
     <ul class="rules">
       <li><b>W A S D</b> o flechas: caminar · <b>Shift</b>: correr</li>
-      <li><b>Mouse</b>: mirar. Si no se mueve, mantené apretado el clic y arrastrá.</li>
-      <li><b>E</b> o clic: usar la terminal · <b>Esc</b>: pausa, o volver de la terminal</li>
+      <li><b>Mouse</b>: mirar. Si la cámara no responde, hacé clic en la pantalla.</li>
+      <li><b>E</b> o clic: hackear la terminal · <b>Esc</b>: pausa, o volver de la terminal</li>
       <li>Cada terminal tiene todo: consigna, pistas, comodines, mapa y el botón para entregar · <b>M</b>: sonido</li>
     </ul>
     <div class="row"><button class="main" id="goWalk">Seguir caminando</button></div>
@@ -649,7 +651,7 @@ function drawScreen(rm){const g=rm.scr.g,w=512,h=300,r=ROOMS[rm.ri],st=rm.state,
  g.fillStyle='#a9c4c0';g.font='22px '+FONT_B;wrapTxt(g,r.topic,w-48).slice(0,2).forEach((l,i)=>g.fillText(l,24,136+i*28));
  g.fillStyle=col;g.font='700 36px '+FONT_T;
  g.fillText(st==='ok'?(r.boss?'VIRUS-13 ELIMINADO':'RESUELTA ✓'):st==='skip'?'SALTEADA »':r.boss?'ATAQUE PENDIENTE':'PUERTA BLOQUEADA',24,224);
- g.fillStyle='#e8f2ef';g.font='600 22px '+FONT_M;g.fillText(S.over&&!S.fin?'Partida entregada':'[E] usar la terminal',24,270);
+ g.fillStyle='#e8f2ef';g.font='600 22px '+FONT_M;g.fillText(S.over&&!S.fin?'Partida entregada':'[E] hackear la terminal',24,270);
  rm.scr.needsUpdate=true}
 
 function makeDoor(z){const mesh=box(2.4,3,.16,M.door,0,1.5,z,2.4);
@@ -667,11 +669,11 @@ function build(){
  strip(-2,LH-.02,4,7,'#7fe0b0');strip(2,LH-.02,4,7,'#7fe0b0');
  sign(4.6,2.6,220,(g,w,h)=>{panelBg(g,w,h,'#ff6b4a');g.fillStyle='#e8f2ef';g.font='700 92px '+FONT_T;g.fillText('OPERACIÓN',40,120);
   g.fillStyle='#ff6b4a';g.fillText('NÚCLEO',40,215);g.fillStyle='#a9c4c0';g.font='31px '+FONT_B;
-  wrapTxt(g,'Una IA rebelde, VIRUS-13, tomó el núcleo de la escuela y bloqueó todas las puertas. En cada sala hay una terminal: resolvé su programa en Python y la puerta se abre.',w-80).forEach((l,i)=>g.fillText(l,40,290+i*42))},
+  wrapTxt(g,'VIRUS-13 tomó el núcleo de la escuela y bloqueó todas las puertas. Cada una tiene una terminal de seguridad: hackeala resolviendo su programa en Python y obtené el código que la abre.',w-80).forEach((l,i)=>g.fillText(l,40,290+i*42))},
   -LW/2+.02,2.1,4.2,Math.PI/2);
  sign(4.2,2.6,220,(g,w,h)=>{panelBg(g,w,h,'#7fe0b0');g.fillStyle='#7fe0b0';g.font='700 56px '+FONT_T;g.fillText('CONTROLES',40,90);
   g.font='600 32px '+FONT_B;g.fillStyle='#e8f2ef';
-  ['W A S D / flechas: caminar','Shift: correr','Mouse: mirar (o arrastrar con clic)','E o clic: usar terminal · M: sonido','Esc: pausa / volver de la terminal'].forEach((l,i)=>g.fillText(l,40,150+i*50));
+  ['W A S D / flechas: caminar','Shift: correr','Mouse: mirar (o arrastrar con clic)','E o clic: hackear terminal · M: sonido','Esc: pausa / volver de la terminal'].forEach((l,i)=>g.fillText(l,40,150+i*50));
   g.fillStyle='#a9c4c0';g.font='26px '+FONT_B;g.fillText('Creado por Prof. Federico Marazzi',40,h-30)},
   LW/2-.02,2.1,4.2,-Math.PI/2);
  /* Salas, una detrás de otra hacia adelante */
@@ -741,15 +743,21 @@ function spawn(){const fresh0=!Object.keys(S.sol).length&&!Object.keys(S.skip||{
  const rm=rooms.find(r=>r.ri===S.cur&&reachable(r))||rooms.find(r=>r.ri===nextOpen());if(rm)place(rm)}
 
 function setPaused(v,msg){paused=v;document.body.classList.toggle('paused',v);if(msg!==undefined)$('pauseMsg').textContent=msg}
-function lock(){setPaused(false);if(drag)return;try{const p=$('world').requestPointerLock();if(p&&p.catch)p.catch(()=>{drag=true})}catch(e){drag=true}}
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!termIsOpen())setPaused(true,'')});
-document.addEventListener('pointerlockerror',()=>{drag=true});
+/* Chrome rechaza capturar el mouse si pasó menos de ~1 s desde que se tocó Esc: en ese caso
+ * se pide un clic en la pantalla (que vuelve a capturarlo). Solo si falla siempre se pasa a arrastrar. */
+let lockFails=0;
+function needClick(v){document.body.classList.toggle('needclick',v)}
+function lockFail(){if(document.pointerLockElement)return;lockFails++;if(lockFails>=4){drag=true;needClick(false)}else needClick(true)}
+function lock(){setPaused(false);if(drag)return;const w=$('world');if(!w.requestPointerLock){drag=true;return}
+ try{const p=w.requestPointerLock();if(p&&p.catch)p.catch(lockFail)}catch(e){lockFail()}}
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement){lockFails=0;needClick(false);return}if(!termIsOpen())setPaused(true,'')});
+document.addEventListener('pointerlockerror',lockFail);
 
 function openTerm(rm){if(!rm||leaving)return;termRoom=rm.ri;jump=null;S.cur=rm.ri;save();
  cine=null;document.body.classList.remove('cine');$('pause').hidden=true;
  const tm=$('term');tm.classList.remove('zin');void tm.offsetWidth;tm.classList.add('zin');
  document.body.classList.add('termopen');if(document.pointerLockElement)document.exitPointerLock();
- $('termWhere').textContent='Terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name;
+ $('termWhere').textContent='Hackeando la terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name;
  renderAll();$('term').scrollTop=0;if((S.fin&&ROOMS[S.cur].boss)||S.over)showLicense();
  setTimeout(()=>{const e=$('ed');if(e&&!S.over&&!S.fin&&!anyDlg())e.focus({preventScroll:true})},60)}
 function closeTerm(gesture,msg,cineRoom){if(!termIsOpen()||(leaving&&!cineRoom))return;document.body.classList.remove('termopen');
@@ -762,7 +770,7 @@ $('backWalk').onclick=()=>closeTerm(true);
 $('goWalk').onclick=()=>{$('pauseMsg').textContent='';ctx();lock()};
 $('world').addEventListener('click',()=>{if(cine&&!termIsOpen()&&!anyDlg())endCine()});
 $('map').addEventListener('click',e=>{const b=e.target.closest('.node');if(b&&!b.disabled)jump=+b.dataset.i;
- const rm=rooms.find(r=>r.ri===S.cur);if(rm)$('termWhere').textContent='Terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name});
+ const rm=rooms.find(r=>r.ri===S.cur);if(rm)$('termWhere').textContent='Hackeando la terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name});
 
 /* ---- controles ---- */
 const MOVE=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space'];
@@ -798,7 +806,7 @@ function move(dt,on){let f=0,s=0;
 function findNear(){near=null;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
  for(const rm of rooms){if(!reachable(rm))continue;const dx=rm.term.x-P.x,dz=rm.term.z+.35-P.z,d=Math.hypot(dx,dz);
   if(d<2.4&&(d<1.1||(dx*fx+dz*fz)/d>.35)){near=rm;break}}
- const p=$('prompt'),txt=near?'<kbd>E</kbd>Usar terminal · '+esc(near.boss?'Jefe final':'Sala '+(near.k+1))+': '+esc(ROOMS[near.ri].name):'';
+ const p=$('prompt'),txt=near?'<kbd>E</kbd>Hackear terminal · '+esc(near.boss?'Jefe final':'Sala '+(near.k+1))+': '+esc(ROOMS[near.ri].name):'';
  if(p.innerHTML!==txt)p.innerHTML=txt}
 function hud(){$('hName').textContent=S.team||'—';$('hXp').textContent=S.xp;$('hTime').textContent=$('timer').textContent;$('hTime').classList.toggle('low',$('timer').classList.contains('low'));
  const here=rooms.find(r=>P.z<=r.z0&&P.z>r.z1);$('hWhere').textContent=here?(here.boss?'Jefe final':'Sala '+(here.k+1))+' · '+ROOMS[here.ri].name:'Entrada de la base';
@@ -807,7 +815,7 @@ function hud(){$('hName').textContent=S.team||'—';$('hXp').textContent=S.xp;$(
  const h=rooms.map(r=>`<i class="${r.state==='ok'?'done':r.state==='skip'?'skip':''}${here===r?' here':''}${r.boss?' boss':''}">${r.state==='ok'?'✓':r.boss?'☠':r.state==='skip'?'»':r.k+1}</i>`).join('');
  if($('hMap').innerHTML!==h)$('hMap').innerHTML=h;
  const hints=Object.values(S.hints).reduce((a,b)=>a+b,0);
- const b=`<span class="chip"><kbd>E</kbd>Usar terminal</span>`+
+ const b=`<span class="chip"><kbd>E</kbd>Hackear terminal</span>`+
   `<span class="chip"><kbd>M</kbd>Sonido ${S.mute?'apagado':'activado'}</span><span class="chip">Pistas usadas: ${hints}</span>`+
   TOKENS.map(t=>`<span class="chip${S.tok[t.k]?' used':''}">${S.tok[t.k]?'✗':'★'} ${t.t}</span>`).join('');
  if($('hbar').innerHTML!==b)$('hbar').innerHTML=b}
