@@ -178,8 +178,11 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 <div class="overlay" id="confirm" hidden>
   <div class="dlg">
     <h2>¿Reiniciar?</h2>
-    <p>Se borra tu progreso, la XP y los comodines en esta compu.</p>
-    <div class="row"><button class="main" id="yesReset">Sí, reiniciar</button><button id="noReset">Cancelar</button></div>
+    <p>Solo el profe puede reiniciar una partida. Se borra el progreso, la XP y los comodines de esta compu.</p>
+    <label for="pin"><b>PIN del profe</b></label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <p id="pinMsg" style="color:var(--acc);min-height:24px;margin:6px 0 0"></p>
+    <div class="row"><button class="main" id="yesReset">Reiniciar</button><button id="noReset">Cancelar</button></div>
   </div>
 </div>
 
@@ -284,16 +287,17 @@ const TOKENS=[
 {k:'pista',t:'Pista gratis',d:'Abre una pista sin perder XP'},
 {k:'tiempo',t:'+5 minutos',d:'Suma tiempo al reloj'},
 {k:'consulta',t:'Consulta al profe',d:'Una pregunta, levantá la mano'}];
-const KEY='nucleo13-v4';
+const KEY='nucleo13-v5';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=null;
 const ALL=ROOMS.map((_,i)=>i);
 const SHORT=['Variables y tipos','if, elif y else','if anidado','Listas, append y for','for con range','Diccionarios','Funciones','while'];
-function fresh(){return{team:'',members:'',course:'',over:false,xp:0,cur:0,on:ALL.slice(),sol:{},end:0,hints:{},tok:{},free:false,mute:false,fin:false,finTime:0,code:{}}}
-function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}if(!S)S=fresh();if(!S.code)S.code={};
+function fresh(){return{team:'',members:'',course:'',over:false,gid:'',start:0,dur:0,tampered:false,xp:0,cur:0,on:ALL.slice(),sol:{},end:0,hints:{},tok:{},free:false,mute:false,fin:false,finTime:0,code:{}}}
+const SALT_S='n13s|';
+function load(){S=null;try{const raw=localStorage.getItem(KEY);if(raw){const k=raw.lastIndexOf('.'),j=decodeURIComponent(escape(atob(raw.slice(0,k))));S=JSON.parse(j);if(sha256(SALT_S+j).slice(0,16)!==raw.slice(k+1))S.tampered=true}}catch(e){S=null;try{if(localStorage.getItem(KEY))S=Object.assign(fresh(),{tampered:true})}catch(_){}}if(!S)S=fresh();if(!S.code)S.code={};
 if(!S.sol){S.sol={};for(let i=0;i<(S.done||0);i++)S.sol[i]=1}if(!S.on)S.on=ALL.slice()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){try{const j=JSON.stringify(S);localStorage.setItem(KEY,btoa(unescape(encodeURIComponent(j)))+'.'+sha256(SALT_S+j).slice(0,16))}catch(e){}}
 
 let ac=null;
 function ctx(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});return ac}
@@ -444,10 +448,10 @@ function rank(x){const p=x/(100*(S.on.length-1)+200);return p>=.94?'Arquitecto':
 /* Link al Google Form del profe (lo genera crear-form-operacion-nucleo.gs). Vacío = sin botón de envío. */
 const FORM_URL='https://docs.google.com/forms/d/e/1FAIpQLSdpCXczFjf-Xy3D1hwAAjHOyrQ3iWww9fmBMtPPy7mpbvbbXA/viewform?usp=pp_url&entry.553339063=__F0__&entry.1783539607=__F1__&entry.238307907=__F2__&entry.273969053=__F3__&entry.727476008=__F4__&entry.1461606721=__F5__&entry.1198056433=__F6__&entry.532850899=__F7__&entry.222462255=__F8__&entry.1935969258=__F9__';
 function solvedTxt(){return S.on.filter(i=>S.sol[i]).length+' de '+S.on.length}
-function sendFields(){const left=Math.max(0,S.end-S.finTime),sec=Math.round(left/1000);
+function sendFields(){const left=Math.max(0,S.end-(S.finTime||Date.now())),sec=Math.round(left/1000);
 let code=allCode().split('\n').filter(l=>!/^\s*#(?!\s*=====)/.test(l)&&l.trim()).join('\n');
 if(code.length>2500)code=code.slice(0,2500)+'\n# (recortado)';
-const f=[S.team,S.members,S.course,String(S.xp),rank(S.xp)+' · Nota '+notaTxt()+(S.fin?'':' (sin jefe)'),solvedTxt(),S.on.map(i=>SHORT[i]).join(', '),Math.floor(sec/60)+' min '+(sec%60)+' s','',code];
+const f=[S.team,S.members,S.course,String(S.xp),rank(S.xp)+' · Nota '+notaTxt()+(S.fin?'':' (sin jefe)')+(S.tampered?' · PARTIDA ALTERADA':''),solvedTxt(),S.on.map(i=>SHORT[i]).join(', '),'quedaban '+Math.floor(sec/60)+' min '+(sec%60)+' s de '+S.dur+' min · partida '+S.gid,'',code];
 f[8]=sha256('n13v|'+[0,1,2,3,4,5,6,7,9].map(i=>f[i].replace(/\s+/g,'')).join('|')).slice(0,8);return f}
 function sendUrl(){if(!FORM_URL)return '';const f=sendFields();let u=FORM_URL;f.forEach((v,i)=>{u=u.split('__F'+i+'__').join(encodeURIComponent(v))});return u}
 function finish(){if(S.fin||S.over)return;S.over=true;S.finTime=Date.now();save();renderAll();tick();showLicense()}
@@ -460,7 +464,7 @@ $('lic').innerHTML=`<small>Licencia de Programador Python · Operación Núcleo 
 <div class="lrow"><div><small>Salas superadas</small><b>${solvedTxt()}</b></div><div><small>Pistas usadas</small><b>${hints}</b></div></div>
 <p style="margin:0 0 12px"><small>Temas del examen:</small><br>${S.on.map(i=>SHORT[i]).join(' · ')}</p>
 <div class="lrow"><div><small>Tiempo que sobró</small><b class="mono">${fmt(left)}</b></div><div><small>Fecha</small><b>${d.toLocaleDateString('es-AR')}</b></div></div>
-<p style="margin:6px 0 16px">${S.fin?'VIRUS-13 fue eliminado.':'Partida entregada: VIRUS-13 sigue en pie.'} ${FORM_URL?'Tocá <b>Enviar resultado al profe</b> y en la pestaña que se abre, <b>Enviar</b>.':'Mostrale esta pantalla al profe.'}</p>
+${S.tampered?'<p style="margin:6px 0 10px;color:var(--acc);font-weight:600">Los datos de esta partida fueron modificados fuera del juego. El profe lo va a ver.</p>':''}<p style="margin:6px 0 16px">${S.fin?'VIRUS-13 fue eliminado.':'Partida entregada: VIRUS-13 sigue en pie.'} ${FORM_URL?'Tocá <b>Enviar resultado al profe</b> y en la pestaña que se abre, <b>Enviar</b>.':'Mostrale esta pantalla al profe.'}</p>
 <div class="row">${FORM_URL?`<a class="send" id="sendLink" href="${esc(sendUrl())}" target="_blank" rel="noopener">Enviar resultado al profe</a>`:''}<button ${FORM_URL?'':'class="main"'} id="licCopy">Copiar código</button><button id="closeLic">Ver salas</button></div>`;
 $('end').hidden=false;$('closeLic').onclick=()=>$('end').hidden=true;$('licCopy').onclick=copyAll}
 
@@ -468,7 +472,7 @@ function fmt(ms){const s=Math.max(0,Math.round(ms/1000));return String(Math.floo
 function tick(){if(!S.end){$('timer').textContent='--:--';return}if(!S.fin&&!S.over&&Date.now()>=S.end){toast('¡Se terminó el tiempo!');finish();return}const left=(S.fin||S.over?S.finTime:Date.now());const r=S.end-left;$('timer').textContent=r>0?fmt(r):'00:00';$('timer').classList.toggle('low',r<5*60000)}
 
 $('startForm').addEventListener('submit',e=>{e.preventDefault();const n=$('teamName').value.trim(),cu=$('course').value.trim();if(!n||!cu)return;const mins=Math.min(240,Math.max(10,+$('mins').value||80));
-S=fresh();S.team=n;S.course=cu;S.end=Date.now()+mins*60000;
+S=fresh();S.team=n;S.course=cu;S.end=Date.now()+mins*60000;S.start=Date.now();S.dur=mins;S.gid=[...crypto.getRandomValues(new Uint8Array(3))].map(b=>b.toString(16).padStart(2,'0')).join('');
 S.on=[...document.querySelectorAll('#topics input:checked')].map(c=>+c.value).sort((a,b)=>a-b);S.cur=S.on[0];save();$('start').hidden=true;ctx();sfx.ok();renderAll();tick()});
 $('tokens').addEventListener('click',e=>{const b=e.target.closest('.tok');if(!b||b.disabled)return;const k=b.dataset.k;S.tok[k]=1;
 if(k==='tiempo')S.end+=5*60000;if(k==='pista')S.free=true;sfx.hint();save();renderAll();tick();toast(k==='pista'?'Próxima pista gratis':k==='tiempo'?'+5 minutos':'Consulta activada')});
@@ -478,9 +482,10 @@ $('finishBtn').onclick=()=>{if(S.fin||S.over){showLicense();return}$('finishDlg'
 $('noFinish').onclick=()=>$('finishDlg').hidden=true;
 $('yesFinish').onclick=()=>{$('finishDlg').hidden=true;finish()};
 $('mute').onclick=()=>{S.mute=!S.mute;save();renderStats()};
-$('reset').onclick=()=>$('confirm').hidden=false;
+const PIN_H='7dea231e9fcb98fd';
+$('reset').onclick=()=>{$('pin').value='';$('pinMsg').textContent='';$('confirm').hidden=false;$('pin').focus()};
 $('noReset').onclick=()=>$('confirm').hidden=true;
-$('yesReset').onclick=()=>{S=fresh();save();$('confirm').hidden=true;$('end').hidden=true;$('start').hidden=false;$('teamName').value='';renderAll();tick()};
+$('yesReset').onclick=()=>{if(sha256('pin|'+$('pin').value.trim()).slice(0,16)!==PIN_H){$('pinMsg').textContent='PIN incorrecto.';sfx.bad();return}S=fresh();save();$('confirm').hidden=true;$('end').hidden=true;$('start').hidden=false;$('teamName').value='';renderAll();tick()};
 $('end').addEventListener('click',e=>{if(e.target.id==='end')$('end').hidden=true});
 
 load();
