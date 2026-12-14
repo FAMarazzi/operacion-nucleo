@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Operación Núcleo</title>
-<meta name="claude:search" content="Examen gamificado de Python en formato escape room por equipos. Cada sala es un ejercicio de programación cuyo programa imprime un código que desbloquea la sala siguiente, hasta un jefe final. Lleva XP, pistas, comodines, cronómetro y sonidos, y al final muestra una licencia de programador con el rango obtenido.">
+<meta name="claude:search" content="Examen gamificado de Python en formato escape room individual. Cada sala es un ejercicio de programación cuyo programa imprime un código que desbloquea la sala siguiente, hasta un jefe final. Lleva XP, pistas, comodines, cronómetro y sonidos, y al final muestra una licencia de programador con el rango obtenido.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -111,7 +111,7 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   <div class="wrap top">
     <h1>Operación <span>Núcleo</span></h1>
     <div class="stats">
-      <div class="stat"><small>Equipo</small><b id="team">—</b></div>
+      <div class="stat"><small>Alumno</small><b id="team">—</b></div>
       <div class="stat"><small>XP</small><b id="xp">0</b></div>
       <div class="stat"><small>Tiempo</small><b id="timer" class="mono">--:--</b></div>
       <div class="stat"><small>Sonido</small><button id="mute" style="min-height:36px;padding:0 12px">Activado</button></div>
@@ -129,7 +129,7 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
         <div id="hints"></div>
       </div>
       <div class="card">
-        <h3>Comodines del equipo</h3>
+        <h3>Tus comodines</h3>
         <div class="tokens" id="tokens"></div>
       </div>
       <div class="card">
@@ -152,11 +152,9 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 <div class="overlay" id="start">
   <form class="dlg" id="startForm">
     <h2>Alerta en el servidor</h2>
-    <p>Una IA rebelde llamada <b>VIRUS-13</b> tomó el núcleo de la escuela y bloqueó todas las puertas. Solo un equipo que programe en Python puede llegar hasta ella.</p>
-    <label for="teamName"><b>Nombre del equipo</b></label>
-    <input id="teamName" maxlength="24" required autocomplete="off" placeholder="Ej: Los Bugs">
-    <label for="members" style="display:block;margin-top:12px"><b>Integrantes</b> <small style="color:var(--soft)">(apellido y nombre, separados por coma)</small></label>
-    <input id="members" maxlength="140" required autocomplete="off" placeholder="Ej: Pérez Ana, Gómez Leo">
+    <p>Una IA rebelde llamada <b>VIRUS-13</b> tomó el núcleo de la escuela y bloqueó todas las puertas. Solo alguien que programe en Python puede llegar hasta ella. ¿Te animás?</p>
+    <label for="teamName"><b>Apellido y nombre</b></label>
+    <input id="teamName" maxlength="60" required autocomplete="off" placeholder="Ej: Pérez Ana">
     <label for="course" style="display:block;margin-top:12px"><b>Curso y división</b></label>
     <input id="course" maxlength="20" required autocomplete="off" placeholder="Ej: 3° 2°">
     <label for="mins" style="display:block;margin-top:12px"><b>Duración (minutos)</b></label>
@@ -177,7 +175,7 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 <div class="overlay" id="confirm" hidden>
   <div class="dlg">
     <h2>¿Reiniciar?</h2>
-    <p>Se borra el progreso, la XP y los comodines de este equipo en esta compu.</p>
+    <p>Se borra tu progreso, la XP y los comodines en esta compu.</p>
     <div class="row"><button class="main" id="yesReset">Sí, reiniciar</button><button id="noReset">Cancelar</button></div>
   </div>
 </div>
@@ -268,7 +266,7 @@ hints:['Adentro del while: <code>turno = turno + 1</code> y después <code>vida 
 const TOKENS=[
 {k:'pista',t:'Pista gratis',d:'Abre una pista sin perder XP'},
 {k:'tiempo',t:'+5 minutos',d:'Suma tiempo al reloj'},
-{k:'consulta',t:'Consulta a otro equipo',d:'2 minutos de charla, avisale al profe'}];
+{k:'consulta',t:'Consulta al profe',d:'Una pregunta, levantá la mano'}];
 const KEY='nucleo13-v2';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -401,7 +399,7 @@ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();runCode()}
 else if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();ins('    ')}
 else if(e.key==='Enter'){const v=ed.value,s=ed.selectionStart,line=v.slice(v.lastIndexOf('\n',s-1)+1,s);
 e.preventDefault();ins('\n'+line.match(/^ */)[0]+(/:\s*$/.test(line)?'    ':''))}}
-function allCode(){return '# Operación Núcleo - Equipo: '+S.team+'\n\n'+ROOMS.map((r,i)=>S.code[i]!=null?'# ===== '+(r.boss?'boss':'sala'+(i+1))+'.py ('+r.name+') =====\n'+S.code[i].trim()+'\n':'').join('\n')}
+function allCode(){return '# Operación Núcleo - Alumno: '+S.team+' - Curso: '+S.course+'\n\n'+ROOMS.map((r,i)=>S.code[i]!=null?'# ===== '+(r.boss?'boss':'sala'+(i+1))+'.py ('+r.name+') =====\n'+S.code[i].trim()+'\n':'').join('\n')}
 async function copyAll(){try{await navigator.clipboard.writeText(allCode());toast('Código copiado')}catch(e){toast('No se pudo copiar')}}
 
 function renderTokens(){
@@ -438,7 +436,7 @@ const left=Math.max(0,S.end-S.finTime),hints=Object.values(S.hints).reduce((a,b)
 const d=new Date(S.finTime||Date.now());
 $('lic').innerHTML=`<small>Licencia de Programador Python · Operación Núcleo · Emitida por Prof. Federico Marazzi</small><h2>${esc(S.team)}</h2>
 <div class="lrow"><div><small>Rango</small><div class="rank">${rank(S.xp)}</div></div><div><small>XP total</small><b>${S.xp}</b></div></div>
-<p style="margin:0 0 12px"><small>Integrantes · Curso</small><br>${esc(S.members)} · ${esc(S.course)}</p>
+<p style="margin:0 0 12px"><small>Curso</small><br>${esc(S.course)}</p>
 <div class="lrow"><div><small>Salas superadas</small><b>${solvedTxt()}</b></div><div><small>Pistas usadas</small><b>${hints}</b></div></div>
 <p style="margin:0 0 12px"><small>Temas del examen:</small><br>${S.on.map(i=>SHORT[i]).join(' · ')}</p>
 <div class="lrow"><div><small>Tiempo que les sobró</small><b class="mono">${fmt(left)}</b></div><div><small>Fecha</small><b>${d.toLocaleDateString('es-AR')}</b></div></div>
@@ -449,8 +447,8 @@ $('end').hidden=false;$('closeLic').onclick=()=>$('end').hidden=true;$('licCopy'
 function fmt(ms){const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function tick(){if(!S.end){$('timer').textContent='--:--';return}if(!S.fin&&!S.over&&Date.now()>=S.end){toast('¡Se terminó el tiempo!');finish();return}const left=(S.fin||S.over?S.finTime:Date.now());const r=S.end-left;$('timer').textContent=r>0?fmt(r):'00:00';$('timer').classList.toggle('low',r<5*60000)}
 
-$('startForm').addEventListener('submit',e=>{e.preventDefault();const n=$('teamName').value.trim(),mb=$('members').value.trim(),cu=$('course').value.trim();if(!n||!mb||!cu)return;const mins=Math.min(240,Math.max(10,+$('mins').value||80));
-S=fresh();S.team=n;S.members=mb;S.course=cu;S.end=Date.now()+mins*60000;
+$('startForm').addEventListener('submit',e=>{e.preventDefault();const n=$('teamName').value.trim(),cu=$('course').value.trim();if(!n||!cu)return;const mins=Math.min(240,Math.max(10,+$('mins').value||80));
+S=fresh();S.team=n;S.course=cu;S.end=Date.now()+mins*60000;
 S.on=[...document.querySelectorAll('#topics input:checked')].map(c=>+c.value).sort((a,b)=>a-b);S.cur=S.on[0];save();$('start').hidden=true;ctx();sfx.ok();renderAll();tick()});
 $('tokens').addEventListener('click',e=>{const b=e.target.closest('.tok');if(!b||b.disabled)return;const k=b.dataset.k;S.tok[k]=1;
 if(k==='tiempo')S.end+=5*60000;if(k==='pista')S.free=true;sfx.hint();save();renderAll();tick();toast(k==='pista'?'Próxima pista gratis':k==='tiempo'?'+5 minutos':'Consulta activada')});
@@ -462,7 +460,7 @@ $('yesFinish').onclick=()=>{$('finishDlg').hidden=true;finish()};
 $('mute').onclick=()=>{S.mute=!S.mute;save();renderStats()};
 $('reset').onclick=()=>$('confirm').hidden=false;
 $('noReset').onclick=()=>$('confirm').hidden=true;
-$('yesReset').onclick=()=>{S=fresh();save();$('confirm').hidden=true;$('end').hidden=true;$('start').hidden=false;$('teamName').value='';$('members').value='';renderAll();tick()};
+$('yesReset').onclick=()=>{S=fresh();save();$('confirm').hidden=true;$('end').hidden=true;$('start').hidden=false;$('teamName').value='';renderAll();tick()};
 $('end').addEventListener('click',e=>{if(e.target.id==='end')$('end').hidden=true});
 
 load();

@@ -1,6 +1,6 @@
 # Operación Núcleo
 
-Examen gamificado de Python en formato escape room por equipos.
+Examen gamificado de Python en formato escape room individual.
 Cada sala es un ejercicio: el programa correcto imprime el código que abre la sala siguiente,
 hasta el jefe final, VIRUS-13.
 
@@ -15,7 +15,7 @@ Al empezar se eligen qué temas entran (el jefe final siempre va).
 
 ## Cómo se juega
 
-1. Abrir la página, cargar el equipo, los integrantes y el curso.
+1. Abrir la página, cargar apellido, nombre y curso.
 2. Resolver cada sala en el editor y ejecutar.
 3. Escribir el código que imprime el programa para abrir la sala siguiente.
 4. Al terminar, tocar **Enviar resultado al profe**.
