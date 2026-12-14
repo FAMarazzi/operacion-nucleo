@@ -37,6 +37,9 @@ header{background:var(--deep);border-bottom:1px solid var(--line)}
 .node i{display:grid;place-items:center;width:100%;aspect-ratio:1;max-width:76px;border-radius:12px;border:2px solid var(--line);background:var(--panel);font:700 22px "Chakra Petch",sans-serif;font-style:normal;color:var(--soft)}
 .node span{font-size:13px;color:var(--soft);text-align:center;line-height:1.2}
 .node.done i{background:var(--ok);border-color:var(--ok);color:#0a1b1d}
+.node.skip i{border-style:dashed;color:var(--soft)}
+.skipbox{margin-top:14px;padding:12px 14px;border:1px dashed var(--line);border-radius:8px;color:var(--soft)}
+.skipbox button{margin-right:10px}
 .node.now i{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 4px rgba(255,107,74,.18)}
 .node.boss i{border-radius:50%}
 .node.boss.now i{background:var(--boss);color:#fff;border-color:var(--boss)}
@@ -140,6 +143,7 @@ a.send{border:0;cursor:pointer;font:inherit;font-weight:600}.send:disabled{opaci
         <ul class="rules">
           <li>Cada sala es un programa en Python. Si está bien hecho, imprime el código que abre la siguiente.</li>
           <li>Sala superada: +100 XP. Jefe final: +200 XP.</li>
+          <li>Si te trabás, podés saltear una sala y volver después. Al vencer al jefe final termina el examen.</li>
           <li>Pista 1 (te orienta): −20 XP. Pista 2 (casi la solución): −50 XP. Cada código incorrecto: −5 XP.</li>
           <li>Tu nota del 1 al 10 sale de la XP que tengas al final.</li>
           <li>El código de cada sala queda guardado en esta compu. Al terminar, tocá "Terminar y entregar" y enviá el resultado: la nota sale de tu código, no solo del número.</li>
@@ -294,9 +298,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let S=null;
 const ALL=ROOMS.map((_,i)=>i);
 const SHORT=['Variables y tipos','if, elif y else','if anidado','Listas, append y for','for con range','Diccionarios','Funciones','while'];
-function fresh(){return{team:'',members:'',course:'',over:false,gid:'',start:0,dur:0,tampered:false,xp:0,cur:0,on:ALL.slice(),sol:{},end:0,hints:{},tok:{},free:false,mute:false,fin:false,finTime:0,code:{}}}
+function fresh(){return{team:'',members:'',course:'',over:false,gid:'',start:0,dur:0,tampered:false,xp:0,cur:0,on:ALL.slice(),sol:{},skip:{},end:0,hints:{},tok:{},free:false,mute:false,fin:false,finTime:0,code:{}}}
 const SALT_S='n13s|';
-function load(){S=null;try{const raw=localStorage.getItem(KEY);if(raw){const k=raw.lastIndexOf('.'),j=decodeURIComponent(escape(atob(raw.slice(0,k))));S=JSON.parse(j);if(sha256(SALT_S+j).slice(0,16)!==raw.slice(k+1))S.tampered=true}}catch(e){S=null;try{if(localStorage.getItem(KEY))S=Object.assign(fresh(),{tampered:true})}catch(_){}}if(!S)S=fresh();if(!S.code)S.code={};
+function load(){S=null;try{const raw=localStorage.getItem(KEY);if(raw){const k=raw.lastIndexOf('.'),j=decodeURIComponent(escape(atob(raw.slice(0,k))));S=JSON.parse(j);if(sha256(SALT_S+j).slice(0,16)!==raw.slice(k+1))S.tampered=true}}catch(e){S=null;try{if(localStorage.getItem(KEY))S=Object.assign(fresh(),{tampered:true})}catch(_){}}if(!S)S=fresh();if(!S.code)S.code={};if(!S.skip)S.skip={};
 if(!S.sol){S.sol={};for(let i=0;i<(S.done||0);i++)S.sol[i]=1}if(!S.on)S.on=ALL.slice()}
 function save(){try{const j=JSON.stringify(S);localStorage.setItem(KEY,btoa(unescape(encodeURIComponent(j)))+'.'+sha256(SALT_S+j).slice(0,16))}catch(e){}}
 
@@ -324,12 +328,13 @@ return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
 async function hash(s){return sha256(SALT+s).slice(0,16)}
 function norm(s){return s.toUpperCase().replace(/\s+/g,'')}
 
-const nextOpen=()=>{const a=S.on.find(i=>!S.sol[i]);return a===undefined?S.on[S.on.length-1]:a};
+const skipped=()=>S.on.filter(i=>S.skip&&S.skip[i]&&!S.sol[i]);
+const nextOpen=()=>{const a=S.on.find(i=>!S.sol[i]&&!(S.skip&&S.skip[i]));return a===undefined?S.on[S.on.length-1]:a};
 function renderMap(){
 const openK=S.on.indexOf(nextOpen());
 $('map').style.gridTemplateColumns=`repeat(${S.on.length},minmax(0,1fr))`;
-$('map').innerHTML=S.on.map((i,k)=>{const r=ROOMS[i],ok=S.sol[i],c=ok?'done':i===S.cur&&!S.fin?'now':'';
-return `<button class="node ${c} ${r.boss?'boss':''}" data-i="${i}" ${k>openK&&!ok?'disabled':''} aria-label="${r.boss?'Jefe final':'Sala '+(k+1)}: ${r.name}"><i>${ok?'✓':r.boss?'☠':k+1}</i><span>${r.name}</span></button>`}).join('')}
+$('map').innerHTML=S.on.map((i,k)=>{const r=ROOMS[i],ok=S.sol[i],c=(ok?'done':S.skip&&S.skip[i]?'skip':'')+(i===S.cur&&!S.fin?' now':'');
+return `<button class="node ${c} ${r.boss?'boss':''}" data-i="${i}" ${k>openK&&!ok?'disabled':''} aria-label="${r.boss?'Jefe final':'Sala '+(k+1)}: ${r.name}"><i>${ok?'✓':r.boss?'☠':S.skip&&S.skip[i]?'»':k+1}</i><span>${r.name}</span></button>`}).join('')}
 function renderRoom(){
 const r=ROOMS[S.cur],passed=!!S.sol[S.cur];
 $('room').className='room'+(r.boss?' isboss':'');
@@ -341,8 +346,8 @@ $('room').innerHTML=`<span class="tag">${r.boss?'Jefe final':'Sala '+(S.on.index
 <pre id="con" aria-live="polite" aria-label="Consola"></pre></div>
 <form class="unlock" id="uf"><label for="code">${passed?'Sala superada':'Código de desbloqueo'}</label>
 <div class="row"><input id="code" autocomplete="off" ${passed?'disabled placeholder="Ya resuelta"':'placeholder="Lo que imprimió tu programa"'}><button class="main" ${passed?'disabled':''}>Probar código</button></div>
-<div id="msg" role="status"></div></form>`;
-$('uf').addEventListener('submit',tryCode);
+<div id="msg" role="status"></div></form>${skipBox(r,passed)}`;
+$('uf').addEventListener('submit',tryCode);if($('skipBtn'))$('skipBtn').onclick=skipRoom;
 const ed=$('ed');ed.value=S.code[S.cur]!=null?S.code[S.cur]:(r.start||'# Escribí tu programa acá y tocá Ejecutar\n\n');
 ed.addEventListener('input',()=>{S.code[S.cur]=ed.value;save()});
 ed.addEventListener('keydown',edKey);
@@ -443,12 +448,18 @@ if(ROOMS[S.cur].boss)setTimeout(sfx.boss,700);window.scrollTo({top:0,behavior:'s
 else{S.xp=S.xp-5;save();renderStats();sfx.bad();m.className='bad';m.textContent='Código incorrecto (−5 XP). Revisá tu programa.';inp.classList.remove('shake');void inp.offsetWidth;inp.classList.add('shake')}}
 
 const HINT_COST=[20,50];
+function skipBox(r,passed){if(S.fin||S.over||passed)return '';
+if(r.boss){const sk=skipped();return sk.length?`<div class="skipbox"><b>Ojo:</b> salteaste ${sk.length===1?'la sala':'las salas'} ${sk.map(i=>S.on.indexOf(i)+1).join(', ')}. Al vencer a VIRUS-13 termina el examen: si querés intentarlas, volvé desde el mapa antes.</div>`:''}
+if(S.skip[S.cur])return '<div class="skipbox">Salteaste esta sala. Si la resolvés ahora, suma los 100 XP igual.</div>';
+return '<div class="skipbox"><button type="button" id="skipBtn">Saltear sala</button>¿Te trabaste? Pasá a la siguiente: esta no suma XP, pero podés volver después desde el mapa.</div>'}
+function skipRoom(){const b=$('skipBtn');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro? Tocá de nuevo';return}
+S.skip[S.cur]=1;S.cur=nextOpen();save();toast('Sala salteada. Podés volver desde el mapa.');renderAll();window.scrollTo({top:0,behavior:'smooth'})}
 function nota(){return Math.max(1,Math.round(S.xp/(100*(S.on.length-1)+200)*100)/10)}
 function notaTxt(){return nota().toLocaleString('es-AR',{maximumFractionDigits:1})}
 function rank(x){const p=x/(100*(S.on.length-1)+200);return p>=.94?'Arquitecto':p>=.75?'Hacker':p>=.5?'Dev':'Aprendiz'}
 /* Link al Google Form del profe (lo genera crear-form-operacion-nucleo.gs). Vacío = sin botón de envío. */
 const FORM_URL='https://docs.google.com/forms/d/e/1FAIpQLSfvw-EmPGaJGilV7jOrSFVqYsVOhXyyMlC49BIp3HpgX4_nuQ/viewform?usp=pp_url&entry.1616933873=__F0__&entry.1462173813=__F1__&entry.1299804880=__F2__&entry.1228313284=__F3__&entry.1383059215=__F4__&entry.248497308=__F5__&entry.2124244374=__F6__&entry.1676408197=__F7__&entry.1890609048=__F8__&entry.1014108542=__F9__';
-function solvedTxt(){return S.on.filter(i=>S.sol[i]).length+' de '+S.on.length}
+function solvedTxt(){const sk=skipped().map(i=>S.on.indexOf(i)+1);return S.on.filter(i=>S.sol[i]).length+' de '+S.on.length+(sk.length?' · salteó: '+sk.join(', '):'')}
 function sendFields(){const left=Math.max(0,S.end-(S.finTime||Date.now())),sec=Math.round(left/1000);
 let code=allCode().split('\n').filter(l=>!/^\s*#(?!\s*=====)/.test(l)&&l.trim()).join('\n');
 if(code.length>2500)code=code.slice(0,2500)+'\n# (recortado)';
