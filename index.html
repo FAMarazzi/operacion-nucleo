@@ -139,7 +139,8 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
         <ul class="rules">
           <li>Cada sala es un programa en Python. Si está bien hecho, imprime el código que abre la siguiente.</li>
           <li>Sala superada: +100 XP. Jefe final: +200 XP.</li>
-          <li>Cada pista cuesta 25 XP. Cada código incorrecto, 5 XP.</li>
+          <li>Pista 1 (te orienta): −20 XP. Pista 2 (casi la solución): −50 XP. Cada código incorrecto: −5 XP.</li>
+          <li>Tu nota del 1 al 10 sale de la XP que tengas al final.</li>
           <li>El código de cada sala queda guardado en esta compu. Al terminar, tocá "Terminar y entregar" y enviá el resultado: la nota sale de tu código, no solo del número.</li>
           <li>En el editor: Tab agrega 4 espacios y Ctrl+Enter ejecuta.</li>
         </ul>
@@ -345,8 +346,8 @@ pyStatus();renderHints()}
 function renderHints(){
 const r=ROOMS[S.cur],got=S.hints[S.cur]||0;
 $('hints').innerHTML=r.hints.map((h,i)=>i<got?`<div class="hint"><b>Pista ${i+1}</b><p>${h}</p></div>`:'').join('')+
-(got<r.hints.length&&!S.sol[S.cur]?`<div class="row hint"><button id="hb">Ver pista ${got+1} (${S.free?'gratis':'−25 XP'})</button></div>`:got?'':'<p style="color:var(--soft);margin:0">No hay pistas abiertas.</p>');
-if($('hb'))$('hb').onclick=()=>{if(S.free)S.free=false;else S.xp=Math.max(0,S.xp-25);S.hints[S.cur]=got+1;sfx.hint();save();renderAll()}}
+(got<r.hints.length&&!S.sol[S.cur]?`<div class="row hint"><button id="hb">Ver pista ${got+1} (${S.free?'gratis':'−'+HINT_COST[got]+' XP'})</button></div>`:got?'':'<p style="color:var(--soft);margin:0">No hay pistas abiertas.</p>');
+if($('hb'))$('hb').onclick=()=>{if(S.free)S.free=false;else S.xp=S.xp-HINT_COST[got];S.hints[S.cur]=got+1;sfx.hint();save();renderAll()}}
 /* ---- Python en el navegador: Pyodide en un worker; si el worker no arranca, en la página ---- */
 const PYV='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 const SETUP="import builtins\ndef _i(*a):\n    raise RuntimeError('input() no se usa en este juego: escribí los valores directo en el código')\nbuiltins.input=_i";
@@ -434,8 +435,11 @@ const boss=ROOMS[S.cur].boss;S.xp+=boss?200:100;S.sol[S.cur]=1;
 if(boss){S.fin=true;S.finTime=Date.now();save();sfx.win();renderAll();showLicense();return}
 S.cur=nextOpen();save();sfx.ok();toast('¡Puerta abierta! +100 XP');renderAll();
 if(ROOMS[S.cur].boss)setTimeout(sfx.boss,700);window.scrollTo({top:0,behavior:'smooth'})}
-else{S.xp=Math.max(0,S.xp-5);save();renderStats();sfx.bad();m.className='bad';m.textContent='Código incorrecto (−5 XP). Revisá tu programa.';inp.classList.remove('shake');void inp.offsetWidth;inp.classList.add('shake')}}
+else{S.xp=S.xp-5;save();renderStats();sfx.bad();m.className='bad';m.textContent='Código incorrecto (−5 XP). Revisá tu programa.';inp.classList.remove('shake');void inp.offsetWidth;inp.classList.add('shake')}}
 
+const HINT_COST=[20,50];
+function nota(){return Math.max(1,Math.round(S.xp/(100*(S.on.length-1)+200)*100)/10)}
+function notaTxt(){return nota().toLocaleString('es-AR',{maximumFractionDigits:1})}
 function rank(x){const p=x/(100*(S.on.length-1)+200);return p>=.94?'Arquitecto':p>=.75?'Hacker':p>=.5?'Dev':'Aprendiz'}
 /* Link al Google Form del profe (lo genera crear-form-operacion-nucleo.gs). Vacío = sin botón de envío. */
 const FORM_URL='https://docs.google.com/forms/d/e/1FAIpQLSdpCXczFjf-Xy3D1hwAAjHOyrQ3iWww9fmBMtPPy7mpbvbbXA/viewform?usp=pp_url&entry.553339063=__F0__&entry.1783539607=__F1__&entry.238307907=__F2__&entry.273969053=__F3__&entry.727476008=__F4__&entry.1461606721=__F5__&entry.1198056433=__F6__&entry.532850899=__F7__&entry.222462255=__F8__&entry.1935969258=__F9__';
@@ -443,7 +447,7 @@ function solvedTxt(){return S.on.filter(i=>S.sol[i]).length+' de '+S.on.length}
 function sendFields(){const left=Math.max(0,S.end-S.finTime),sec=Math.round(left/1000);
 let code=allCode().split('\n').filter(l=>!/^\s*#(?!\s*=====)/.test(l)&&l.trim()).join('\n');
 if(code.length>2500)code=code.slice(0,2500)+'\n# (recortado)';
-const f=[S.team,S.members,S.course,String(S.xp),rank(S.xp)+(S.fin?'':' (sin jefe)'),solvedTxt(),S.on.map(i=>SHORT[i]).join(', '),Math.floor(sec/60)+' min '+(sec%60)+' s','',code];
+const f=[S.team,S.members,S.course,String(S.xp),rank(S.xp)+' · Nota '+notaTxt()+(S.fin?'':' (sin jefe)'),solvedTxt(),S.on.map(i=>SHORT[i]).join(', '),Math.floor(sec/60)+' min '+(sec%60)+' s','',code];
 f[8]=sha256('n13v|'+[0,1,2,3,4,5,6,7,9].map(i=>f[i].replace(/\s+/g,'')).join('|')).slice(0,8);return f}
 function sendUrl(){if(!FORM_URL)return '';const f=sendFields();let u=FORM_URL;f.forEach((v,i)=>{u=u.split('__F'+i+'__').join(encodeURIComponent(v))});return u}
 function finish(){if(S.fin||S.over)return;S.over=true;S.finTime=Date.now();save();renderAll();tick();showLicense()}
@@ -451,7 +455,7 @@ function showLicense(){
 const left=Math.max(0,S.end-S.finTime),hints=Object.values(S.hints).reduce((a,b)=>a+b,0);
 const d=new Date(S.finTime||Date.now());
 $('lic').innerHTML=`<small>Licencia de Programador Python · Operación Núcleo · Emitida por Prof. Federico Marazzi</small><h2>${esc(S.team)}</h2>
-<div class="lrow"><div><small>Rango</small><div class="rank">${rank(S.xp)}</div></div><div><small>XP total</small><b>${S.xp}</b></div></div>
+<div class="lrow"><div><small>Nota</small><div class="rank">${notaTxt()}</div></div><div><small>Rango · XP</small><b>${rank(S.xp)} · ${S.xp} XP</b></div></div>
 <p style="margin:0 0 12px"><small>Curso</small><br>${esc(S.course)}</p>
 <div class="lrow"><div><small>Salas superadas</small><b>${solvedTxt()}</b></div><div><small>Pistas usadas</small><b>${hints}</b></div></div>
 <p style="margin:0 0 12px"><small>Temas del examen:</small><br>${S.on.map(i=>SHORT[i]).join(' · ')}</p>
