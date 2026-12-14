@@ -97,6 +97,7 @@ aside{display:grid;gap:18px}
 .license{max-width:620px;width:100%;border-radius:18px;padding:28px;background:linear-gradient(135deg,#1f4a4e,#10282c 60%);border:2px solid var(--ok);position:relative;overflow:hidden}
 .license::before{content:"PY";position:absolute;right:-10px;top:-30px;font:700 180px "Chakra Petch";color:rgba(127,224,176,.08)}
 .license small{color:var(--soft)}
+.lockbox{display:grid;gap:6px;margin-bottom:14px;padding:16px;border:2px dashed var(--acc);border-radius:12px;background:rgba(255,107,74,.08)}.lockbox b{font:700 20px "Chakra Petch",sans-serif}.lockbox span{color:var(--soft)}
 .license h2{font-size:clamp(26px,5vw,38px);margin:6px 0 18px}
 .lrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
 .lrow b{display:block;font:700 22px "Chakra Petch"}
@@ -498,7 +499,7 @@ async function copyAll(){try{await navigator.clipboard.writeText(allCode());toas
 
 function renderTokens(){
 $('tokens').innerHTML=TOKENS.map(t=>`<button class="tok ${S.tok[t.k]?'used':''}" data-k="${t.k}" ${S.tok[t.k]?'disabled':''}><span>${t.t}<small>${t.d}</small></span><span>${S.tok[t.k]?'Usado':'Usar'}</span></button>`).join('')}
-function renderStats(){$('team').textContent=S.team||'—';$('xp').textContent=S.xp;$('mute').textContent=S.mute?'Apagado':'Activado'}
+function renderStats(){$('team').textContent=S.team||'—';$('xp').textContent=ended()&&!isSent()&&(SCRIPT_URL||FORM_URL)?'?':S.xp;$('mute').textContent=S.mute?'Apagado':'Activado'}
 function renderAll(){renderStats();renderMap();renderRoom();renderTokens()}
 
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,1800)}
@@ -533,32 +534,38 @@ let code=allCode().split('\n').filter(l=>!/^\s*#(?!\s*=====)/.test(l)&&l.trim())
 if(code.length>2500)code=code.slice(0,2500)+'\n# (recortado)';
 const f=[S.team,S.members,S.course,String(S.xp),rank(S.xp)+' · Nota '+notaTxt()+(S.fin?'':' (sin jefe)')+(S.tampered?' · PARTIDA ALTERADA':''),solvedTxt(),S.on.map(i=>SHORT[i]).join(', '),'quedaban '+Math.floor(sec/60)+' min '+(sec%60)+' s de '+S.dur+' min · partida '+S.gid,'',code];
 f[8]=sha256('n13v|'+[0,1,2,3,4,5,6,7,9].map(i=>f[i].replace(/\s+/g,'')).join('|')).slice(0,8);return f}
-async function sendResult(){const b=$('sendBtn'),m=$('sendMsg');b.disabled=true;b.textContent='Enviando…';
-if(SCRIPT_URL){try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),25000);
- const r=await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({f:sendFields()}),signal:ctl.signal});clearTimeout(t);
- const j=await r.json();if(!j.ok)throw new Error(j.error||'rechazado');
- S.sent=S.gid;save();b.textContent='Enviado ✔';m.textContent='Listo, el profe ya tiene tu resultado.';m.style.color='var(--ok)';sfx.ok()}
-catch(e){console.warn('Envío:',e);b.disabled=false;b.textContent='Reintentar envío';m.textContent='No se pudo enviar. ¿Hay internet? Probá de nuevo o llamá al profe.';m.style.color='var(--acc)'}return}
-const u=new URL(FORM_URL),body=new URLSearchParams(),f=sendFields();
-u.searchParams.forEach((v,k)=>{if(k.startsWith('entry.')){const i=+((v.match(/^__F(\d)__$/)||[])[1]);body.append(k,isNaN(i)?v:f[i])}});
-try{await fetch(u.origin+u.pathname.replace(/viewform$/,'formResponse'),{method:'POST',mode:'no-cors',body});
- S.sent=S.gid;save();b.textContent='Enviado ✔';m.textContent='Listo, el resultado le llegó al profe.';m.style.color='var(--ok)';sfx.ok()}
-catch(e){b.disabled=false;b.textContent='Reintentar envío';m.textContent='No se pudo enviar. ¿Hay internet? Probá de nuevo o llamá al profe.';m.style.color='var(--acc)'}}
+/* El resultado se manda solo apenas termina la partida (jefe vencido, "Terminar y entregar" o fin del tiempo).
+ * La nota recién se muestra cuando el servidor confirma que llegó: así no se puede ver un 2 y "hacer que se colgó". */
+let sending=false,sendErr='',nextTry=0;
+const isSent=()=>!!S.sent&&S.sent===S.gid,ended=()=>!!(S.fin||S.over);
+async function postResult(){if(sending)return false;sending=true;sendErr='';refreshSend();
+ try{if(SCRIPT_URL){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),25000);
+   const r=await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({f:sendFields()}),signal:ctl.signal});clearTimeout(t);
+   const j=await r.json();if(!j.ok)throw new Error(j.error||'rechazado')}
+  else{const u=new URL(FORM_URL),body=new URLSearchParams(),f=sendFields();
+   u.searchParams.forEach((v,k)=>{if(k.startsWith('entry.')){const i=+((v.match(/^__F(\d)__$/)||[])[1]);body.append(k,isNaN(i)?v:f[i])}});
+   await fetch(u.origin+u.pathname.replace(/viewform$/,'formResponse'),{method:'POST',mode:'no-cors',body})}
+  S.sent=S.gid;save();return true}
+ catch(e){console.warn('Envío:',e);sendErr='No se pudo enviar. ¿Hay internet? Se vuelve a intentar solo cada 15 segundos.';return false}
+ finally{sending=false}}
+function refreshSend(){renderStats();if(!$('end').hidden)showLicense()}
+async function sendResult(){nextTry=Date.now()+15000;const ok=await postResult();if(ok){sfx.ok();toast('Resultado enviado al profe')}refreshSend()}
+setInterval(()=>{if(ended()&&S.gid&&!isSent()&&!sending&&Date.now()>=nextTry&&(SCRIPT_URL||FORM_URL))sendResult()},1000);
 function sendUrl(){if(!FORM_URL)return '';const f=sendFields();let u=FORM_URL;f.forEach((v,i)=>{u=u.split('__F'+i+'__').join(encodeURIComponent(v))});return u}
 function finish(){if(S.fin||S.over)return;S.over=true;S.finTime=Date.now();save();renderAll();tick();showLicense()}
 function showLicense(){
-const left=Math.max(0,S.end-S.finTime),hints=Object.values(S.hints).reduce((a,b)=>a+b,0);
+const left=Math.max(0,S.end-S.finTime),hints=Object.values(S.hints).reduce((a,b)=>a+b,0),sent=isSent()||!(SCRIPT_URL||FORM_URL);
 const d=new Date(S.finTime||Date.now());
 $('lic').innerHTML=`<small>Licencia de Programador Python · Operación Núcleo · Emitida por Prof. Federico Marazzi</small><h2>${esc(S.team)}</h2>
-<div class="lrow"><div><small>Nota</small><div class="rank">${notaTxt()}</div></div><div><small>Rango · XP</small><b>${rank(S.xp)} · ${S.xp} XP</b></div></div>
+${sent?`<div class="lrow"><div><small>Nota</small><div class="rank">${notaTxt()}</div></div><div><small>Rango · XP</small><b>${rank(S.xp)} · ${S.xp} XP</b></div></div>`
+:`<div class="lockbox"><b>🔒 Tu nota aparece cuando el resultado le llegue al profe</b><span>${sending?'Enviando tu resultado…':sendErr||'Preparando el envío…'}</span></div>`}
 <p style="margin:0 0 12px"><small>Curso</small><br>${esc(S.course)}</p>
 <div class="lrow"><div><small>Salas superadas</small><b>${solvedTxt()}</b></div><div><small>Pistas usadas</small><b>${hints}</b></div></div>
 <p style="margin:0 0 12px"><small>Temas del examen:</small><br>${S.on.map(i=>SHORT[i]).join(' · ')}</p>
 <div class="lrow"><div><small>Tiempo que sobró</small><b class="mono">${fmt(left)}</b></div><div><small>Fecha</small><b>${d.toLocaleDateString('es-AR')}</b></div></div>
-${S.tampered?'<p style="margin:6px 0 10px;color:var(--acc);font-weight:600">Los datos de esta partida fueron modificados fuera del juego. El profe lo va a ver.</p>':''}<p style="margin:6px 0 16px">${S.fin?'VIRUS-13 fue eliminado.':'Partida entregada: VIRUS-13 sigue en pie.'} ${FORM_URL?'Tocá <b>Enviar resultado al profe</b>: se manda solo, no hay que completar nada.':'Mostrale esta pantalla al profe.'}</p>
-<div class="row">${FORM_URL?`<button class="send" id="sendBtn"${S.sent===S.gid?' disabled':''}>${S.sent===S.gid?'Enviado ✔':'Enviar resultado al profe'}</button>`:''}<button ${FORM_URL?'':'class="main"'} id="licCopy">Copiar código</button><button id="closeLic">Ver salas</button></div><p id="sendMsg" role="status" style="min-height:22px;margin:8px 0 0"></p>`;
+${S.tampered?'<p style="margin:6px 0 10px;color:var(--acc);font-weight:600">Los datos de esta partida fueron modificados fuera del juego. El profe lo va a ver.</p>':''}<p style="margin:6px 0 16px">${S.fin?'VIRUS-13 fue eliminado.':'Partida entregada: VIRUS-13 sigue en pie.'} ${SCRIPT_URL||FORM_URL?(sent?'Tu resultado ya le llegó al profe.':'El resultado se manda solo, no tenés que hacer nada.'):'Mostrale esta pantalla al profe.'}</p>
+<div class="row">${SCRIPT_URL||FORM_URL?`<button class="send" id="sendBtn"${sent||sending?' disabled':''}>${sent?'Enviado ✔':sending?'Enviando…':'Reintentar envío ahora'}</button>`:''}<button id="licCopy">Copiar código</button><button id="closeLic">Ver salas</button></div><p id="sendMsg" role="status" style="min-height:22px;margin:8px 0 0;color:${sent?'var(--ok)':'var(--acc)'}">${sent&&(SCRIPT_URL||FORM_URL)?'Listo, el profe ya tiene tu resultado.':sendErr}</p>`;
 $('end').hidden=false;$('closeLic').onclick=()=>$('end').hidden=true;$('licCopy').onclick=copyAll;if($('sendBtn'))$('sendBtn').onclick=sendResult}
-
 function fmt(ms){const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function tick(){if(!S.end){$('timer').textContent='--:--';return}if(!S.fin&&!S.over&&Date.now()>=S.end){toast('¡Se terminó el tiempo!');finish();return}const left=(S.fin||S.over?S.finTime:Date.now());const r=S.end-left;$('timer').textContent=r>0?fmt(r):'00:00';$('timer').classList.toggle('low',r<5*60000)}
 
@@ -789,7 +796,7 @@ function updBoss(rm,dt){const v=rm.virus,b=rm.boom,zc=rm.z1+3;
   noise(1.8,.7,450);tone(55,0,.9,'sine',.35);tone(41,.1,1.1,'sine',.3);
   rm.light.intensity=280;rm.light.color.set('#ffb060');
   rm.char.visible=true;rm.char.position.y=3;b.vy=0;rm.scorch.visible=true;rm.scorch.material.opacity=0;
-  if(cine&&cine.boss){cine.shake=.09;cine.pitch=-.24}}
+  if(cine&&cine.boss){cine.shake=.09;cine.pitch=-.19}}
  else{/* el resto negro cae al piso y queda humeando */
   const c=rm.char;
   if(c.position.y>.3){b.vy-=14*dt;c.position.y=Math.max(.3,c.position.y+b.vy*dt);c.rotation.x+=dt*2;c.rotation.z+=dt*1.3;
@@ -798,7 +805,7 @@ function updBoss(rm,dt){const v=rm.virus,b=rm.boom,zc=rm.z1+3;
   rm.light.intensity+=(22-rm.light.intensity)*Math.min(1,dt*2);rm.light.color.lerp(ORANGE,Math.min(1,dt));
   smolder(rm,dt,b.t<7?1:.6);
   if(b.t>3.6&&!b.r){b.r=1;tone(880,0,.08,'square',.04);tone(1320,.1,.08,'square',.04)}
-  if(cine&&cine.boss&&b.t>5.4)cine.pitch=-.02;
+  if(cine&&cine.boss&&b.t>5.4){cine.pitch=.07;cine.yaw=Math.atan2(2.4,9.4)}
   if(b.t>12)b.t=99}}
 
 /* ---- pantalla de resultados ---- */
@@ -807,6 +814,10 @@ function drawResults(rm,boot,done){const g=rm.res.g,w=1024,h=560,sent=!!S.sent&&
  g.fillStyle='#03100e';g.fillRect(0,0,w,h);g.fillStyle='rgba(127,224,176,.05)';for(let y=0;y<h;y+=4)g.fillRect(0,y,w,1);
  g.strokeStyle=boot?'#7fe0b0':col;g.lineWidth=10;g.strokeRect(5,5,w-10,h-10);
  if(boot){g.fillStyle='#7fe0b0';g.font='600 40px '+FONT_M;g.fillText('> generando informe…',48,110);g.fillText('> VIRUS-13: eliminado',48,170);rm.res.needsUpdate=true;return}
+ if(done&&!sent&&(SCRIPT_URL||FORM_URL)){g.fillStyle='#ffc861';g.font='700 64px '+FONT_T;g.fillText('ENVIANDO RESULTADO…',48,130);
+  g.fillStyle='#e8f2ef';g.font='600 32px '+FONT_B;g.fillText('🔒 La nota aparece cuando le llegue al profe.',48,200);
+  g.fillStyle=sendErr?'#ff6b4a':'#a9c4c0';g.font='28px '+FONT_B;wrapTxt(g,sending?'Conectando con el servidor…':sendErr||'Preparando el envío…',w-96).slice(0,3).forEach((l,i)=>g.fillText(l,48,270+i*40));
+  g.fillStyle='#e8f2ef';g.font='600 28px '+FONT_M;g.fillText('[E] ver el estado del envío',48,505);rm.res.needsUpdate=true;return}
  if(!done){g.fillStyle='#4a6c69';g.font='700 70px '+FONT_T;g.fillText('RESULTADOS',48,130);g.font='600 34px '+FONT_B;g.fillText('Se desbloquean al derrotar a VIRUS-13',48,200);rm.res.needsUpdate=true;return}
  g.fillStyle='#a9c4c0';g.font='600 26px '+FONT_M;g.fillText('> LICENCIA DE PROGRAMADOR PYTHON',48,62);
  g.fillStyle='#e8f2ef';g.font='700 58px '+FONT_T;g.fillText(String(S.team).slice(0,30),48,130);
@@ -814,11 +825,11 @@ function drawResults(rm,boot,done){const g=rm.res.g,w=1024,h=560,sent=!!S.sent&&
  [['Rango · XP',rank(S.xp)+' · '+S.xp+' XP'],['Salas superadas',solvedTxt()],['Tiempo que sobró',fmt(Math.max(0,S.end-(S.finTime||Date.now())))]]
   .forEach(([a,b],i)=>{g.fillStyle='#a9c4c0';g.font='24px '+FONT_B;g.fillText(a,430,190+i*80);g.fillStyle='#e8f2ef';g.font='700 34px '+FONT_T;g.fillText(String(b).slice(0,32),430,226+i*80)});
  g.fillStyle=col;g.font='700 40px '+FONT_T;g.fillText(sent?'✔ RESULTADO ENVIADO AL PROFE':'⚠ FALTA ENVIAR EL RESULTADO',48,440);
- g.fillStyle='#e8f2ef';g.font='600 28px '+FONT_M;g.fillText('[E] enviar al profe · copiar código',48,505);
+ g.fillStyle='#e8f2ef';g.font='600 28px '+FONT_M;g.fillText(sent?'[E] ver tu licencia · copiar código':'[E] enviar al profe · copiar código',48,505);
  rm.res.needsUpdate=true}
 function updResults(){const rm=rooms.find(r=>r.boss&&r.res);if(!rm)return;const b=rm.boom;
  const boot=!!(S.fin&&b&&b.t>3.6&&b.t<4.8),done=(S.fin&&rm.dead&&(!b||b.t>=4.8))||(S.over&&!S.fin);rm.resOn=done;
- const sg=[boot,done,S.sent===S.gid,S.xp,S.team,S.finTime].join('|');if(sg!==rm.resSig){rm.resSig=sg;drawResults(rm,boot,done)}}
+ const sg=[boot,done,isSent(),sending,sendErr,S.xp,S.team,S.finTime].join('|');if(sg!==rm.resSig){rm.resSig=sg;drawResults(rm,boot,done)}}
 function useNear(){if(near===RES)showLicense();else openTerm(near)}
 $('end').addEventListener('click',e=>{if(!W3.on||termIsOpen())return;if(e.target.id==='closeLic'||e.target.id==='end')setTimeout(()=>{if($('end').hidden&&!anyDlg())lock()},0)});
 
@@ -833,7 +844,8 @@ function leaveTerm(rm,st){if(leaving)return;leaving=true;
   setTimeout(()=>{g.className='';$('term').classList.remove('zout');leaving=false;
    if(termIsOpen())closeTerm(false,'',rm)},560)},1300)}
 function startCine(rm){place(rm);
- if(rm.boss){P.pitch=.06;cine={yaw:0,pitch:.06,t:0,msgAt:8,boss:true,shake:0};rm.boom={t:0};document.body.classList.add('cine');return}
+ if(rm.boss){/* al costado de la terminal, en diagonal, para que el monitor no tape al virus */
+  P.x=2.4;P.z=rm.z1+9.4;P.yaw=Math.atan2(2.4,6.4);P.pitch=.2;cine={yaw:P.yaw,pitch:.2,t:0,msgAt:8,boss:true,shake:0};rm.boom={t:0};document.body.classList.add('cine');return}
  const dx=0-P.x,dz=rm.z1-P.z;
  cine={yaw:Math.atan2(-dx,-dz),pitch:.02,t:0,msgAt:1.2,shake:0};document.body.classList.add('cine');doorSfx()}
 function endCine(){if(!cine)return;cine=null;document.body.classList.remove('cine','cinemsg');ctx();lock()}
@@ -908,14 +920,14 @@ function findNear(){near=null;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
  for(const rm of rooms){if(!reachable(rm))continue;const dx=rm.term.x-P.x,dz=rm.term.z+.35-P.z,d=Math.hypot(dx,dz);
   if(d<2.4&&(d<1.1||(dx*fx+dz*fz)/d>.35)){near=rm;break}}
  const br=rooms.find(r=>r.boss&&r.res);
- if(!near&&br&&br.resOn&&reachable(br)){const dx=-P.x,dz=br.z1+.3-P.z,d=Math.hypot(dx,dz);if(d<5.2&&(dx*fx+dz*fz)/d>.6)near=RES}
- const p=$('prompt'),txt=near===RES?'<kbd>E</kbd>Ver resultados · enviar al profe y copiar código':near?'<kbd>E</kbd>Hackear terminal · '+esc(near.boss?'Jefe final':'Sala '+(near.k+1))+': '+esc(ROOMS[near.ri].name):'';
+ if(!near&&br&&br.resOn&&(S.fin||reachable(br))){const dx=-P.x,dz=br.z1+.3-P.z,d=Math.hypot(dx,dz);if(d<5.2&&(dx*fx+dz*fz)/d>.6)near=RES}
+ const p=$('prompt'),txt=near===RES?(isSent()?'<kbd>E</kbd>Ver resultados y copiar código':'<kbd>E</kbd>Ver el envío del resultado'):near?'<kbd>E</kbd>Hackear terminal · '+esc(near.boss?'Jefe final':'Sala '+(near.k+1))+': '+esc(ROOMS[near.ri].name):'';
  if(p.innerHTML!==txt)p.innerHTML=txt}
-function hud(){$('hName').textContent=S.team||'—';$('hXp').textContent=S.xp;$('hTime').textContent=$('timer').textContent;$('hTime').classList.toggle('low',$('timer').classList.contains('low'));
+function hud(){$('hName').textContent=S.team||'—';$('hXp').textContent=$('xp').textContent;$('hTime').textContent=$('timer').textContent;$('hTime').classList.toggle('low',$('timer').classList.contains('low'));
  const here=rooms.find(r=>P.z<=r.z0&&P.z>r.z1);$('hWhere').textContent=here?(here.boss?'Jefe final':'Sala '+(here.k+1))+' · '+ROOMS[here.ri].name:'Entrada de la base';
  const nx=rooms.find(r=>r.ri===nextOpen());
  const sent=!!S.sent&&S.sent===S.gid;
- $('hGoal').textContent=S.fin?(sent?'Resultado enviado ✔ · ¡Misión cumplida!':'VIRUS-13 eliminado · enviá tu resultado en la pantalla del fondo'):S.over?(sent?'Resultado enviado ✔':'Partida entregada · enviá tu resultado desde una terminal'):nx&&nx.state==='lock'?'Objetivo: '+(nx.boss?'derrotar a VIRUS-13':'terminal de la sala '+(nx.k+1)):'';
+ $('hGoal').textContent=S.fin?(sent?'Resultado enviado ✔ · mirá tu nota en la pantalla del fondo':'VIRUS-13 eliminado · enviando tu resultado al profe…'):S.over?(sent?'Resultado enviado ✔':'Partida entregada · enviando tu resultado al profe…'):nx&&nx.state==='lock'?'Objetivo: '+(nx.boss?'derrotar a VIRUS-13':'terminal de la sala '+(nx.k+1)):'';
  const h=rooms.map(r=>`<i class="${r.state==='ok'?'done':r.state==='skip'?'skip':''}${here===r?' here':''}${r.boss?' boss':''}">${r.state==='ok'?'✓':r.boss?'☠':r.state==='skip'?'»':r.k+1}</i>`).join('');
  if($('hMap').innerHTML!==h)$('hMap').innerHTML=h;
  const hints=Object.values(S.hints).reduce((a,b)=>a+b,0);
