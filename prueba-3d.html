@@ -216,9 +216,9 @@ body.w3 #granted.on{display:grid;position:fixed;inset:0;z-index:9;place-items:ce
       <li><b>W A S D</b> o flechas: caminar · <b>Shift</b>: correr</li>
       <li><b>Mouse</b>: mirar. Si no se mueve, mantené apretado el clic y arrastrá.</li>
       <li><b>E</b> o clic: usar la terminal · <b>Esc</b>: pausa, o volver de la terminal</li>
-      <li><b>P</b>: Panel del examen (pistas, comodines, mapa y el botón para entregar) · <b>M</b>: sonido</li>
+      <li>Cada terminal tiene todo: consigna, pistas, comodines, mapa y el botón para entregar · <b>M</b>: sonido</li>
     </ul>
-    <div class="row"><button class="main" id="goWalk">Seguir caminando</button><button id="goPanel">Panel del examen</button></div>
+    <div class="row"><button class="main" id="goWalk">Seguir caminando</button></div>
   </div>
 </div>
 
@@ -671,7 +671,7 @@ function build(){
   -LW/2+.02,2.1,4.2,Math.PI/2);
  sign(4.2,2.6,220,(g,w,h)=>{panelBg(g,w,h,'#7fe0b0');g.fillStyle='#7fe0b0';g.font='700 56px '+FONT_T;g.fillText('CONTROLES',40,90);
   g.font='600 32px '+FONT_B;g.fillStyle='#e8f2ef';
-  ['W A S D / flechas: caminar','Shift: correr','Mouse: mirar (o arrastrar con clic)','E o clic: usar terminal · P: panel','Esc: pausa / volver de la terminal'].forEach((l,i)=>g.fillText(l,40,150+i*50));
+  ['W A S D / flechas: caminar','Shift: correr','Mouse: mirar (o arrastrar con clic)','E o clic: usar terminal · M: sonido','Esc: pausa / volver de la terminal'].forEach((l,i)=>g.fillText(l,40,150+i*50));
   g.fillStyle='#a9c4c0';g.font='26px '+FONT_B;g.fillText('Creado por Prof. Federico Marazzi',40,h-30)},
   LW/2-.02,2.1,4.2,-Math.PI/2);
  /* Salas, una detrás de otra hacia adelante */
@@ -760,7 +760,6 @@ function closeTerm(gesture,msg,cineRoom){if(!termIsOpen()||(leaving&&!cineRoom))
 const panelRoom=()=>rooms.find(r=>r.ri===S.cur&&reachable(r))||rooms.find(r=>r.ri===nextOpen());
 $('backWalk').onclick=()=>closeTerm(true);
 $('goWalk').onclick=()=>{$('pauseMsg').textContent='';ctx();lock()};
-$('goPanel').onclick=()=>openTerm(panelRoom());
 $('world').addEventListener('click',()=>{if(cine&&!termIsOpen()&&!anyDlg())endCine()});
 $('map').addEventListener('click',e=>{const b=e.target.closest('.node');if(b&&!b.disabled)jump=+b.dataset.i;
  const rm=rooms.find(r=>r.ri===S.cur);if(rm)$('termWhere').textContent='Terminal · '+(rm.boss?'Jefe final':'Sala '+(rm.k+1))+': '+ROOMS[rm.ri].name});
@@ -771,7 +770,6 @@ addEventListener('keydown',e=>{
  if(termIsOpen()){if(e.key==='Escape'&&!anyDlg()){e.preventDefault();closeTerm(false)}return}
  if(anyDlg()||e.target.tagName==='INPUT')return;
  if(cine){if(!e.repeat&&e.key!=='Escape')endCine();else{cine=null;document.body.classList.remove('cine')}return}
- if(e.code==='KeyP'&&!e.repeat){e.preventDefault();openTerm(panelRoom());return}
  if(e.code==='KeyM'&&!e.repeat){S.mute=!S.mute;save();renderStats();hud();return}
  if(e.key==='Escape'&&drag&&!paused){setPaused(true,'');return}
  if(paused)return;
@@ -805,11 +803,11 @@ function findNear(){near=null;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
 function hud(){$('hName').textContent=S.team||'—';$('hXp').textContent=S.xp;$('hTime').textContent=$('timer').textContent;$('hTime').classList.toggle('low',$('timer').classList.contains('low'));
  const here=rooms.find(r=>P.z<=r.z0&&P.z>r.z1);$('hWhere').textContent=here?(here.boss?'Jefe final':'Sala '+(here.k+1))+' · '+ROOMS[here.ri].name:'Entrada de la base';
  const nx=rooms.find(r=>r.ri===nextOpen());
- $('hGoal').textContent=S.fin?'VIRUS-13 eliminado · entregá desde el Panel del examen (Esc)':S.over?'Partida entregada':nx&&nx.state==='lock'?'Objetivo: '+(nx.boss?'derrotar a VIRUS-13':'terminal de la sala '+(nx.k+1)):'';
+ $('hGoal').textContent=S.fin?'VIRUS-13 eliminado · entregá desde cualquier terminal':S.over?'Partida entregada':nx&&nx.state==='lock'?'Objetivo: '+(nx.boss?'derrotar a VIRUS-13':'terminal de la sala '+(nx.k+1)):'';
  const h=rooms.map(r=>`<i class="${r.state==='ok'?'done':r.state==='skip'?'skip':''}${here===r?' here':''}${r.boss?' boss':''}">${r.state==='ok'?'✓':r.boss?'☠':r.state==='skip'?'»':r.k+1}</i>`).join('');
  if($('hMap').innerHTML!==h)$('hMap').innerHTML=h;
  const hints=Object.values(S.hints).reduce((a,b)=>a+b,0);
- const b=`<span class="chip"><kbd>E</kbd>Usar terminal</span><span class="chip"><kbd>P</kbd>Panel: pistas, mapa y entregar</span>`+
+ const b=`<span class="chip"><kbd>E</kbd>Usar terminal</span>`+
   `<span class="chip"><kbd>M</kbd>Sonido ${S.mute?'apagado':'activado'}</span><span class="chip">Pistas usadas: ${hints}</span>`+
   TOKENS.map(t=>`<span class="chip${S.tok[t.k]?' used':''}">${S.tok[t.k]?'✗':'★'} ${t.t}</span>`).join('');
  if($('hbar').innerHTML!==b)$('hbar').innerHTML=b}
