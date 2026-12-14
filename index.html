@@ -12,7 +12,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Chakra Petch",sans-serif;line-height:1.05;margin:0}
-code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+code,pre,.mono,textarea{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
 pre{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.5;margin:12px 0}
 code{overflow-wrap:anywhere}
 p code,li code{background:var(--deep);padding:1px 6px;border-radius:4px;font-size:14px}
@@ -53,6 +53,7 @@ main{padding-block:26px 40px}
 .mission h3{font-size:20px;margin:18px 0 6px}
 .mission ol,.mission ul{padding-left:22px;margin:6px 0}
 .mission li{margin:4px 0}
+.mission .key{margin-top:16px;padding:10px 14px;border-left:3px solid var(--acc);background:var(--deep);border-radius:0 8px 8px 0}
 .ide{margin-top:20px}
 .ide .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;margin-bottom:8px}
 #pyst{font-size:13px;color:var(--soft)}#pyst.ok{color:var(--ok)}
@@ -103,6 +104,7 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .credits a{color:var(--ink)}
 .toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--ok);color:#0a1b1d;font:700 20px "Chakra Petch";padding:12px 22px;border-radius:10px;z-index:20;pointer-events:none}
 .toast[hidden]{display:none}
+#ed,code,pre,.mono{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -138,7 +140,7 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
           <li>Cada sala es un programa en Python. Si está bien hecho, imprime el código que abre la siguiente.</li>
           <li>Sala superada: +100 XP. Jefe final: +200 XP.</li>
           <li>Cada pista cuesta 25 XP. Cada código incorrecto, 5 XP.</li>
-          <li>El código de cada sala queda guardado en esta compu. Al terminar, copien todo y entréguenlo: la nota sale del código, no solo del número.</li>
+          <li>El código de cada sala queda guardado en esta compu. Al terminar, tocá "Terminar y entregar" y enviá el resultado: la nota sale de tu código, no solo del número.</li>
           <li>En el editor: Tab agrega 4 espacios y Ctrl+Enter ejecuta.</li>
         </ul>
         <div class="row" style="margin-top:14px"><button class="main" id="finishBtn">Terminar y entregar</button><button id="copyAll">Copiar todo mi código</button><button id="reset">Reiniciar partida</button></div>
@@ -167,7 +169,7 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 <div class="overlay" id="finishDlg" hidden>
   <div class="dlg">
     <h2>¿Entregar ahora?</h2>
-    <p>La partida se cierra con las salas que tengan resueltas y ya no se pueden probar más códigos.</p>
+    <p>La partida se cierra con las salas que tengas resueltas y ya no se pueden probar más códigos.</p>
     <div class="row"><button class="main" id="yesFinish">Sí, entregar</button><button id="noFinish">Seguir jugando</button></div>
   </div>
 </div>
@@ -190,89 +192,100 @@ a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 {
 const SALT='n13|';
 const ROOMS=[
-{n:'1',name:'El portón',topic:'Variables y tipos de datos',h:'7b501d22770c336c',
-start:'nombre = "NUCLEO"\npiso = "3"\ntemperatura = "21.5"\n\n# 1. Convertí piso a entero y temperatura a decimal\n\n# 2. Calculá el resultado\n\n# 3. Mostralo con print\n',
-story:'El portón lee datos de un sensor viejo. El problema: todo lo que manda llega como texto.',
-body:`<h3>Misión</h3>
-<p>Las variables ya están en el editor, pero son <b>texto</b> (tienen comillas).</p>
-<ol><li>Convertí <code>piso</code> a entero con <code>int()</code> y <code>temperatura</code> a decimal con <code>float()</code>.</li>
-<li>Multiplicalos.</li>
-<li>Pasá ese resultado a entero con <code>int()</code> y sumale <code>len(nombre)</code> (la cantidad de letras).</li>
-<li>Mostrá el resultado con <code>print</code>.</li></ol>
-<p>El número que imprime tu programa es el código.</p>`,
-hints:['Por ejemplo: <code>piso_num = int(piso)</code>. Hacé lo mismo con <code>float(temperatura)</code>.','<code>int(64.5)</code> no redondea: corta los decimales y da 64.']},
-{n:'2',name:'Control de acceso',topic:'Condicionales, anidados, elif y else',h:'a20dbb0dd79149e4',
-start:'nivel = 6\ntiene_llave = True\n\n# Escribí acá los if / elif / else\n',
-story:'Cuatro tarjetas de acceso aparecen tiradas en el pasillo. El lector decide quién pasa.',
-body:`<h3>Misión</h3>
-<p>Con <code>nivel</code> y <code>tiene_llave</code> (ya están en el editor), tu programa imprime <b>una letra</b>:</p>
-<ul><li>Si el nivel es 5 o más: si tiene llave imprime <b>A</b>, si no, imprime <b>B</b> (un <code>if</code> adentro de otro).</li>
-<li>Si no, y el nivel es 3 o más: imprime <b>C</b>.</li>
-<li>En cualquier otro caso: imprime <b>D</b>.</li></ul>
-<p>Probá cada tarjeta cambiando los dos valores de arriba y ejecutando de nuevo:</p>
-<pre>Tarjeta 1: nivel = 6, tiene_llave = True
-Tarjeta 2: nivel = 2, tiene_llave = True
-Tarjeta 3: nivel = 5, tiene_llave = False
-Tarjeta 4: nivel = 3, tiene_llave = False</pre>
-<p>El código son las cuatro letras juntas, en orden (por ejemplo: <b>CDAB</b>).</p>`,
-hints:['La forma es: <code>if nivel &gt;= 5:</code> con un <code>if tiene_llave:</code> / <code>else:</code> adentro, después <code>elif nivel &gt;= 3:</code> y al final <code>else:</code>.','Ojo con la tarjeta 2: tener llave no alcanza si el nivel es bajo.']},
-{n:'3',name:'Depósito de chatarra',topic:'Listas, append y for para recorrerlas',h:'0797ba6ca907e775',
-start:'chatarra = [12, 7, 33, 4, 19, 8, 25]\npiezas = []\ntotal = 0\n\nfor numero in chatarra:\n    # completá acá\n\nprint(piezas)\nprint(total)\n',
-story:'VIRUS-13 escondió la clave entre números basura. Hay que rescatar las piezas que sirven.',
-body:`<h3>Misión</h3>
-<p>El editor ya tiene la lista, una lista vacía <code>piezas</code>, el <code>total</code> y el <code>for</code>.</p>
-<ol><li>Adentro del <code>for</code>, fijate si el número es <b>impar</b> y <b>mayor a 10</b>.</li>
-<li>Si lo es: agregalo a <code>piezas</code> con <code>append</code> y sumalo a <code>total</code>.</li>
-<li>Ejecutá: vas a ver la lista de piezas y el total.</li></ol>
-<p>El <b>total</b> es el código.</p>`,
-hints:['Impar y mayor a 10: <code>if numero % 2 == 1 and numero &gt; 10:</code>','Adentro de ese if van dos líneas: <code>piezas.append(numero)</code> y <code>total = total + numero</code>.']},
-{n:'4',name:'Generador de clave',topic:'for con cantidad de repeticiones',h:'fefc497b71bb3813',
-start:'total = 0\n\nfor i in range(1, 11):\n    # completá acá\n\nprint(total)\n',
-story:'El generador da diez vueltas. En algunas vueltas suma mucho, en otras casi nada.',
-body:`<h3>Misión</h3>
-<p>El <code>for i in range(1, 11):</code> ya está: da 10 vueltas, con <code>i</code> yendo de 1 a 10.</p>
-<ol><li>En cada vuelta, si <code>i</code> es múltiplo de 3, sumá <code>i * 2</code> al total.</li>
-<li>Si no, sumá 1.</li></ol>
-<p>El total que se imprime es el código.</p>`,
-hints:['Múltiplo de 3: <code>if i % 3 == 0:</code>','Las dos opciones: <code>total = total + i * 2</code> y, en el <code>else</code>, <code>total = total + 1</code>.']},
-{n:'5',name:'Inventario',topic:'Diccionarios',h:'1d2e7a9bb10eb2ec',
-start:'inventario = {"cables": 4, "chips": 9, "baterias": 2, "antenas": 6}\n\n# 1. Agregá "sensores" con 5\n\n# 2. Cambiá "baterias" a 6\n\nsuma = 0\nfor clave in inventario:\n    # 3. Si el valor es mayor a 5, sumalo\n\nprint(inventario)\nprint(suma)\n',
-story:'Para armar el arma anti-virus hay que ordenar el inventario del laboratorio.',
-body:`<h3>Misión</h3>
-<ol><li>Agregá la clave <code>"sensores"</code> con valor 5.</li>
-<li>Cambiá el valor de <code>"baterias"</code> a 6.</li>
-<li>En el <code>for</code> que ya está, sumá a <code>suma</code> los valores <b>mayores a 5</b>.</li></ol>
-<p>La suma que se imprime es el código.</p>`,
-hints:['Agregar y cambiar se escriben igual: <code>inventario["sensores"] = 5</code>.','Dentro del for, el valor se lee con <code>inventario[clave]</code>: <code>if inventario[clave] &gt; 5:</code>']},
-{n:'6',name:'Escudo de energía',topic:'Funciones',h:'a0138fdec6b8891a',
-start:'def escudo(n):\n    # completá: si n es par, devolvé n // 2\n    # si es impar, devolvé n * 3 + 1\n\nprint(escudo(10) + escudo(7))\n',
-story:'El escudo de VIRUS-13 cambia según la energía que le llega. Hay que calcular cuánto resiste.',
-body:`<h3>Misión</h3>
-<p>Completá la función <code>escudo(n)</code> para que <b>devuelva</b> (con <code>return</code>):</p>
-<ul><li><code>n // 2</code> si <code>n</code> es par;</li><li><code>n * 3 + 1</code> si es impar.</li></ul>
-<p>La última línea ya la llama dos veces y suma. Ese número es el código.</p>`,
-hints:['Adentro de la función: <code>if n % 2 == 0:</code> con <code>return n // 2</code>, y un <code>else:</code> con el otro <code>return</code>.','Si aparece un error con <code>None</code>, te falta el <code>return</code>: <code>print</code> adentro de la función no alcanza.']},
-{n:'☠',name:'VIRUS-13',topic:'Jefe final: while con condición de corte',h:'513ac42e6cb7b162',boss:1,
-start:'vida = 100\nturno = 0\n\nwhile vida > 0:\n    # completá acá\n\nprint(vida)\n',
-story:'VIRUS-13 tiene 100 de vida. Cada turno le pegás más fuerte. ¿Cómo queda al caer?',
-body:`<h3>Misión</h3>
-<p>El <code>while vida &gt; 0:</code> ya está: se repite mientras VIRUS-13 siga vivo.</p>
-<ol><li>En cada vuelta, sumá 1 a <code>turno</code>.</li>
-<li>El ataque vale <code>turno * 4</code>: restáselo a <code>vida</code>.</li>
-<li>Agregá un <code>print(turno, vida)</code> adentro para ver la pelea turno por turno.</li></ol>
-<p>Cuando la vida llega a 0 o menos, el while se corta. El código es la <b>vida final</b>, con el signo menos si es negativa (por ejemplo: <b>-5</b>).</p>`,
-hints:['Adentro del while: <code>turno = turno + 1</code> y después <code>vida = vida - turno * 4</code>.','Si el programa no termina nunca, es porque <code>vida</code> no cambia adentro del while.']}
+{n:'1',name:'El portón',topic:'Variables y tipos de datos',h:'ca92c27a2f72a31e',
+start:'edad = "15"\n\n# 1. Convertí edad a número entero con int()\n\n# 2. Mostrá ese número + 10 con print\n',
+story:'El portón pide la edad del guardia, pero el sensor la manda como texto.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>La variable <code>edad</code>, que guarda <b>texto</b>: está entre comillas, así que no se puede sumar.</p>
+<h3>Lo que tenés que hacer</h3>
+<ol><li>Convertí <code>edad</code> a número entero con <code>int()</code> y guardalo en una variable nueva.</li>
+<li>Mostrá con <code>print</code> ese número más 10.</li></ol>
+<p class="key"><b>Código:</b> el número que muestra tu programa.</p>`,
+hints:['Para convertir: <code>numero = int(edad)</code>.','Para mostrar: <code>print(numero + 10)</code>.']},
+{n:'2',name:'Medallas',topic:'Condicionales: if, elif y else',h:'8785daa50540a12b',
+start:'nivel = 4\n\nif nivel >= 8:\n    print("ORO")\n# completá con elif y else\n',
+story:'Cada guardia recibe una medalla según su nivel. Hay que saber cuál le toca a este.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>La variable <code>nivel</code> y el primer <code>if</code>: si el nivel es 8 o más, imprime ORO.</p>
+<h3>Lo que tenés que hacer</h3>
+<p>Agregá debajo:</p>
+<ol><li>un <code>elif</code>: si el nivel es 4 o más, imprime <b>PLATA</b>;</li>
+<li>un <code>else</code>: en cualquier otro caso, imprime <b>BRONCE</b>.</li></ol>
+<p class="key"><b>Código:</b> la palabra que muestra tu programa.</p>`,
+hints:['El <code>elif</code> va pegado al margen, igual que el <code>if</code>: <code>elif nivel &gt;= 4:</code>','No te olvides de los dos puntos (<code>:</code>) y de la sangría del <code>print</code> de abajo.']},
+{n:'3',name:'Permiso de entrada',topic:'Condicionales: if anidado',h:'f53f5254212b8e02',
+start:'edad = 15\ntiene_permiso = False\n\nif edad >= 13:\n    # completá: otro if que pregunte por tiene_permiso\nelse:\n    print("CHICO")\n',
+story:'Para entrar al laboratorio hay que tener la edad y, además, un permiso firmado.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>Las variables <code>edad</code> y <code>tiene_permiso</code>, y un <code>if</code> que pregunta si la edad es 13 o más (si no, imprime CHICO).</p>
+<h3>Lo que tenés que hacer</h3>
+<p>Dentro de ese <code>if</code>, escribí <b>otro</b> <code>if</code> con su <code>else</code>:</p>
+<ol><li>si <code>tiene_permiso</code> es verdadero, imprime <b>ENTRA</b>;</li>
+<li>si no, imprime <b>PERMISO</b>.</li></ol>
+<p class="key"><b>Código:</b> la palabra que muestra tu programa.</p>`,
+hints:['El if de adentro lleva 4 espacios más de sangría: <code>    if tiene_permiso:</code>','Y su <code>print</code> lleva 8 espacios. Lo mismo para el <code>else</code> de adentro y su <code>print</code>.']},
+{n:'4',name:'Depósito de chatarra',topic:'Listas, append y for para recorrerlas',h:'d2129cedd5f4c007',
+start:'numeros = [3, 8, 5]\n\n# 1. Agregá el 4 a la lista con append\n\ntotal = 0\nfor n in numeros:\n    # 2. Sumá n a total\n\nprint(total)\n',
+story:'Entre la chatarra hay piezas con números. Hay que juntarlas todas.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>La lista <code>numeros</code>, un acumulador <code>total</code> en 0 y un <code>for</code> que recorre la lista.</p>
+<h3>Lo que tenés que hacer</h3>
+<ol><li>Agregá el número 4 a la lista con <code>append</code>.</li>
+<li>Dentro del <code>for</code>, sumá cada <code>n</code> a <code>total</code>.</li></ol>
+<p class="key"><b>Código:</b> el total que se imprime.</p>`,
+hints:['Para agregar: <code>numeros.append(4)</code>.','Dentro del for: <code>total = total + n</code> (con 4 espacios de sangría).']},
+{n:'5',name:'Generador de clave',topic:'for con cantidad de repeticiones',h:'4d68978ce82135a5',
+start:'total = 0\n\n# Repetí con for y range(1, 6), sumando i a total\n\nprint(total)\n',
+story:'El generador da 5 vueltas y en cada una suma el número de vuelta.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>Un acumulador <code>total</code> en 0 y un <code>print(total)</code> al final.</p>
+<h3>Lo que tenés que hacer</h3>
+<ol><li>Escribí un <code>for</code> con <code>range(1, 6)</code>: da 5 vueltas, con <code>i</code> valiendo 1, 2, 3, 4 y 5.</li>
+<li>En cada vuelta, sumá <code>i</code> a <code>total</code>.</li></ol>
+<p class="key"><b>Código:</b> el total que se imprime.</p>`,
+hints:['La primera línea es <code>for i in range(1, 6):</code>','Adentro, con sangría: <code>total = total + i</code>.']},
+{n:'6',name:'Ficha del guardia',topic:'Diccionarios',h:'baceb61b3b0e5222',
+start:'guardia = {"nombre": "Ana", "nota": 6}\n\n# 1. Sumale 2 a la nota\n\n# 2. Agregá la clave "curso" con el valor "3A"\n\nprint(guardia)\nprint(guardia["nota"])\n',
+story:'La ficha del guardia está desactualizada. Hay que corregirla.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>El diccionario <code>guardia</code>, con un nombre y una nota.</p>
+<h3>Lo que tenés que hacer</h3>
+<ol><li>Sumale 2 a la nota que ya tiene.</li>
+<li>Agregá la clave <code>"curso"</code> con el valor <code>"3A"</code>.</li></ol>
+<p class="key"><b>Código:</b> la nota (el último número que se imprime).</p>`,
+hints:['Para sumar: <code>guardia["nota"] = guardia["nota"] + 2</code>.','Para agregar una clave nueva: <code>guardia["curso"] = "3A"</code>.']},
+{n:'7',name:'Escudo de energía',topic:'Funciones',h:'7523a0c162bd1476',
+start:'def doble(n):\n    # devolvé n por 2 con return\n\nprint(doble(7))\n',
+story:'El escudo de VIRUS-13 duplica la energía que recibe. Hay que calcular cuánto resiste.',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>El comienzo de la función <code>doble(n)</code> y una línea que la usa con el 7. Esa última línea no la cambies.</p>
+<h3>Lo que tenés que hacer</h3>
+<p>Completá la función para que <b>devuelva</b> con <code>return</code> el doble de <code>n</code>.</p>
+<p class="key"><b>Código:</b> el número que se imprime.</p>`,
+hints:['Una sola línea, con sangría: <code>return n * 2</code>.','Si se imprime <code>None</code>, te falta el <code>return</code>.']},
+{n:'☠',name:'VIRUS-13',topic:'Jefe final: while con condición de corte',h:'0a8705615732f8d6',boss:1,
+start:'vida = 20\nturno = 0\n\nwhile vida > 0:\n    # restale 3 a vida y sumale 1 a turno\n\nprint(turno)\n',
+story:'VIRUS-13 tiene 20 de vida. Cada turno le sacás 3. ¿Cuántos turnos aguanta?',
+body:`<h3>Lo que ya está en el editor</h3>
+<p>Las variables <code>vida</code> (20) y <code>turno</code> (0), el <code>while vida &gt; 0:</code>, que se repite mientras VIRUS-13 siga vivo, y un <code>print(turno)</code> al final.</p>
+<h3>Lo que tenés que hacer</h3>
+<p>Dentro del <code>while</code>:</p>
+<ol><li>restale 3 a <code>vida</code>;</li>
+<li>sumale 1 a <code>turno</code>.</li></ol>
+<p>Cuando la vida llega a 0 o menos, el <code>while</code> termina solo.</p>
+<p class="key"><b>Código:</b> la cantidad de turnos que se imprime.</p>`,
+hints:['Dentro del while, con sangría: <code>vida = vida - 3</code> y <code>turno = turno + 1</code>.','Si el programa no termina nunca, es porque <code>vida</code> no cambia adentro del while.']}
 ];
 const TOKENS=[
 {k:'pista',t:'Pista gratis',d:'Abre una pista sin perder XP'},
 {k:'tiempo',t:'+5 minutos',d:'Suma tiempo al reloj'},
 {k:'consulta',t:'Consulta al profe',d:'Una pregunta, levantá la mano'}];
-const KEY='nucleo13-v2';
+const KEY='nucleo13-v3';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=null;
 const ALL=ROOMS.map((_,i)=>i);
-const SHORT=['Variables y tipos','Condicionales','Listas y append','for con range','Diccionarios','Funciones','while'];
+const SHORT=['Variables y tipos','if, elif y else','if anidado','Listas, append y for','for con range','Diccionarios','Funciones','while'];
 function fresh(){return{team:'',members:'',course:'',over:false,xp:0,cur:0,on:ALL.slice(),sol:{},end:0,hints:{},tok:{},free:false,mute:false,fin:false,finTime:0,code:{}}}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}if(!S)S=fresh();if(!S.code)S.code={};
 if(!S.sol){S.sol={};for(let i=0;i<(S.done||0);i++)S.sol[i]=1}if(!S.on)S.on=ALL.slice()}
@@ -439,7 +452,7 @@ $('lic').innerHTML=`<small>Licencia de Programador Python · Operación Núcleo 
 <p style="margin:0 0 12px"><small>Curso</small><br>${esc(S.course)}</p>
 <div class="lrow"><div><small>Salas superadas</small><b>${solvedTxt()}</b></div><div><small>Pistas usadas</small><b>${hints}</b></div></div>
 <p style="margin:0 0 12px"><small>Temas del examen:</small><br>${S.on.map(i=>SHORT[i]).join(' · ')}</p>
-<div class="lrow"><div><small>Tiempo que les sobró</small><b class="mono">${fmt(left)}</b></div><div><small>Fecha</small><b>${d.toLocaleDateString('es-AR')}</b></div></div>
+<div class="lrow"><div><small>Tiempo que sobró</small><b class="mono">${fmt(left)}</b></div><div><small>Fecha</small><b>${d.toLocaleDateString('es-AR')}</b></div></div>
 <p style="margin:6px 0 16px">${S.fin?'VIRUS-13 fue eliminado.':'Partida entregada: VIRUS-13 sigue en pie.'} ${FORM_URL?'Tocá <b>Enviar resultado al profe</b> y en la pestaña que se abre, <b>Enviar</b>.':'Mostrale esta pantalla al profe.'}</p>
 <div class="row">${FORM_URL?`<a class="send" id="sendLink" href="${esc(sendUrl())}" target="_blank" rel="noopener">Enviar resultado al profe</a>`:''}<button ${FORM_URL?'':'class="main"'} id="licCopy">Copiar código</button><button id="closeLic">Ver salas</button></div>`;
 $('end').hidden=false;$('closeLic').onclick=()=>$('end').hidden=true;$('licCopy').onclick=copyAll}
