@@ -99,7 +99,8 @@ aside{display:grid;gap:18px}
 .lrow b{display:block;font:700 22px "Chakra Petch"}
 .rank{font:700 clamp(34px,7vw,56px) "Chakra Petch";color:var(--ok);line-height:1}
 a.send{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--acc);color:#1a0d08;font-weight:600;text-decoration:none}
-a.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+a.send{border:0;cursor:pointer;font:inherit;font-weight:600}.send:disabled{opacity:.75;cursor:default}
+.send:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .credits{border-top:1px solid var(--line);background:var(--deep);color:var(--soft);font-size:14px;padding-block:18px}
 .credits a{color:var(--ink)}
 .toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--ok);color:#0a1b1d;font:700 20px "Chakra Petch";padding:12px 22px;border-radius:10px;z-index:20;pointer-events:none}
@@ -453,6 +454,12 @@ let code=allCode().split('\n').filter(l=>!/^\s*#(?!\s*=====)/.test(l)&&l.trim())
 if(code.length>2500)code=code.slice(0,2500)+'\n# (recortado)';
 const f=[S.team,S.members,S.course,String(S.xp),rank(S.xp)+' · Nota '+notaTxt()+(S.fin?'':' (sin jefe)')+(S.tampered?' · PARTIDA ALTERADA':''),solvedTxt(),S.on.map(i=>SHORT[i]).join(', '),'quedaban '+Math.floor(sec/60)+' min '+(sec%60)+' s de '+S.dur+' min · partida '+S.gid,'',code];
 f[8]=sha256('n13v|'+[0,1,2,3,4,5,6,7,9].map(i=>f[i].replace(/\s+/g,'')).join('|')).slice(0,8);return f}
+async function sendResult(){const b=$('sendBtn'),m=$('sendMsg');b.disabled=true;b.textContent='Enviando…';
+const u=new URL(FORM_URL),body=new URLSearchParams(),f=sendFields();
+u.searchParams.forEach((v,k)=>{if(k.startsWith('entry.')){const i=+((v.match(/^__F(\d)__$/)||[])[1]);body.append(k,isNaN(i)?v:f[i])}});
+try{await fetch(u.origin+u.pathname.replace(/viewform$/,'formResponse'),{method:'POST',mode:'no-cors',body});
+ S.sent=S.gid;save();b.textContent='Enviado ✔';m.textContent='Listo, el resultado le llegó al profe.';m.style.color='var(--ok)';sfx.ok()}
+catch(e){b.disabled=false;b.textContent='Reintentar envío';m.textContent='No se pudo enviar. ¿Hay internet? Probá de nuevo o llamá al profe.';m.style.color='var(--acc)'}}
 function sendUrl(){if(!FORM_URL)return '';const f=sendFields();let u=FORM_URL;f.forEach((v,i)=>{u=u.split('__F'+i+'__').join(encodeURIComponent(v))});return u}
 function finish(){if(S.fin||S.over)return;S.over=true;S.finTime=Date.now();save();renderAll();tick();showLicense()}
 function showLicense(){
@@ -464,9 +471,9 @@ $('lic').innerHTML=`<small>Licencia de Programador Python · Operación Núcleo 
 <div class="lrow"><div><small>Salas superadas</small><b>${solvedTxt()}</b></div><div><small>Pistas usadas</small><b>${hints}</b></div></div>
 <p style="margin:0 0 12px"><small>Temas del examen:</small><br>${S.on.map(i=>SHORT[i]).join(' · ')}</p>
 <div class="lrow"><div><small>Tiempo que sobró</small><b class="mono">${fmt(left)}</b></div><div><small>Fecha</small><b>${d.toLocaleDateString('es-AR')}</b></div></div>
-${S.tampered?'<p style="margin:6px 0 10px;color:var(--acc);font-weight:600">Los datos de esta partida fueron modificados fuera del juego. El profe lo va a ver.</p>':''}<p style="margin:6px 0 16px">${S.fin?'VIRUS-13 fue eliminado.':'Partida entregada: VIRUS-13 sigue en pie.'} ${FORM_URL?'Tocá <b>Enviar resultado al profe</b> y en la pestaña que se abre, <b>Enviar</b>.':'Mostrale esta pantalla al profe.'}</p>
-<div class="row">${FORM_URL?`<a class="send" id="sendLink" href="${esc(sendUrl())}" target="_blank" rel="noopener">Enviar resultado al profe</a>`:''}<button ${FORM_URL?'':'class="main"'} id="licCopy">Copiar código</button><button id="closeLic">Ver salas</button></div>`;
-$('end').hidden=false;$('closeLic').onclick=()=>$('end').hidden=true;$('licCopy').onclick=copyAll}
+${S.tampered?'<p style="margin:6px 0 10px;color:var(--acc);font-weight:600">Los datos de esta partida fueron modificados fuera del juego. El profe lo va a ver.</p>':''}<p style="margin:6px 0 16px">${S.fin?'VIRUS-13 fue eliminado.':'Partida entregada: VIRUS-13 sigue en pie.'} ${FORM_URL?'Tocá <b>Enviar resultado al profe</b>: se manda solo, no hay que completar nada.':'Mostrale esta pantalla al profe.'}</p>
+<div class="row">${FORM_URL?`<button class="send" id="sendBtn"${S.sent===S.gid?' disabled':''}>${S.sent===S.gid?'Enviado ✔':'Enviar resultado al profe'}</button>`:''}<button ${FORM_URL?'':'class="main"'} id="licCopy">Copiar código</button><button id="closeLic">Ver salas</button></div><p id="sendMsg" role="status" style="min-height:22px;margin:8px 0 0"></p>`;
+$('end').hidden=false;$('closeLic').onclick=()=>$('end').hidden=true;$('licCopy').onclick=copyAll;if($('sendBtn'))$('sendBtn').onclick=sendResult}
 
 function fmt(ms){const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function tick(){if(!S.end){$('timer').textContent='--:--';return}if(!S.fin&&!S.over&&Date.now()>=S.end){toast('¡Se terminó el tiempo!');finish();return}const left=(S.fin||S.over?S.finTime:Date.now());const r=S.end-left;$('timer').textContent=r>0?fmt(r):'00:00';$('timer').classList.toggle('low',r<5*60000)}
